@@ -1,0 +1,71 @@
+from urllib.parse import parse_qs, urlparse
+
+from django.core import mail
+from django.test import Client, TestCase, override_settings
+
+from .models import Role
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class SessionTests(TestCase):
+    def setUp(self):
+        self.browser = Client(enforce_csrf_checks=True)
+        self.browser.get("/api/v1/session/")
+        self.credentials = {"email": "fictional@example.com", "password": "Sample-only-Strong-!217"}
+
+    def post(self, operation, data):
+        return self.browser.post(
+            f"/api/v1/{operation}/", data, content_type="application/json",
+            HTTP_X_CSRFTOKEN=self.browser.cookies["csrftoken"].value,
+        )
+
+    def delivered_link(self):
+        link = next(line for line in mail.outbox[-1].body.splitlines() if line.startswith("http"))
+        return {key: values[0] for key, values in parse_qs(urlparse(link).query).items()}
+
+    def verify_registration(self):
+        self.assertEqual(self.post("register", self.credentials).status_code, 201)
+        self.assertEqual(self.post("login", self.credentials).status_code, 403)
+        self.assertEqual(self.post("verify", self.delivered_link()).status_code, 200)
+
+    def test_registration_verification_and_session(self):
+        self.verify_registration()
+        self.assertEqual(self.post("register", self.credentials).status_code, 400)
+        result = self.post("login", self.credentials)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["user"]["roles"], [Role.CONSUMER])
+        self.assertTrue(result.cookies["sessionid"]["httponly"])
+        self.assertEqual(self.post("logout", {}).status_code, 200)
+        self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
+
+    def test_password_recovery_revokes_existing_session(self):
+        self.verify_registration()
+        self.assertEqual(self.post("login", self.credentials).status_code, 200)
+        self.assertEqual(self.post("recovery-email", {"email": self.credentials["email"]}).status_code, 200)
+        reset = {**self.delivered_link(), "password": "Changed-Sample-!6420"}
+        self.assertEqual(self.post("reset", reset).status_code, 200)
+        self.assertEqual(self.post("reset", reset).status_code, 400)
+        self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
+        self.assertEqual(self.post("login", {**self.credentials, "password": reset["password"]}).status_code, 200)
+
+    def test_staff_factor_is_required_and_code_cannot_be_replayed(self):
+        import pyotp
+        from cryptography.fernet import Fernet
+        from django.contrib.auth import get_user_model
+
+        from .models import Grant, Province, TotpFactor
+        from .security import cipher
+
+        self.verify_registration()
+        user = get_user_model().objects.get(username=self.credentials["email"])
+        Grant.objects.create(user=user, role=Role.OFFICER, province=Province.HARARE)
+        secret = pyotp.random_base32()
+        with override_settings(ICPCMS_TOTP_KEY=Fernet.generate_key().decode("ascii")):
+            TotpFactor.objects.create(user=user, encrypted_secret=cipher().encrypt(secret.encode("ascii")).decode("ascii"))
+            result = self.post("login", self.credentials)
+            self.assertEqual(result.json(), {"mfa_required": True})
+            self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
+            proof = {**self.credentials, "otp": pyotp.TOTP(secret).now()}
+            self.assertEqual(self.post("login", proof).status_code, 200)
+            self.post("logout", {})
+            self.assertEqual(self.post("login", proof).status_code, 403)

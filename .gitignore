@@ -1,0 +1,12 @@
+.env
+.envcode
+.venv/
+__pycache__/
+*.sqlite3
+node_modules/
+dist/
+.pytest_cache/
+
+private-evidence/
+playwright-report/
+test-results/

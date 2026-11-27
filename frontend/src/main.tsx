@@ -1,0 +1,287 @@
+import { workspaceModules, workspaceHome, workspaceTitle, workspacePath } from "./workspaces";
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, NavLink } from 'react-router-dom';
+import { ArrowUpRight, ClipboardList, FileText, Scale, Search, ShieldCheck } from 'lucide-react';
+
+import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
+import './styles.css';
+import { Escalations } from './Escalations';
+import { Investigation } from './Investigation';
+import { Assessment } from './Assessment';
+import { CaseActivity } from './CaseActivity';
+import { AccountRecovery } from './AccountRecovery';
+import { Evidence } from './Evidence';
+import { ComplaintWizard } from './ComplaintWizard';
+import { Notices } from './Notices';
+import { Editorial, Operations, ResourceArticle, Resources } from './PublicServices';
+import { CaseDisclosures, OrganisationManager, Stakeholders, SupplierPortal } from './Partners';
+import { CaseControl } from './CaseControl';
+import { Remedies } from './Remedies';
+import { Administration } from './Administration';
+import { Recalls } from './Recalls';
+import { AccountProfile, AssistedIntake } from './AccountProfile';
+import { Advisory } from './Advisory';
+import { CaseLegal, NoticeTemplates } from './Legal';
+import { Mediation } from './Mediation';
+
+const sessionKey = ['session'];
+const statuses: Record<string, string> = {
+  submitted: 'Submitted', accepted: 'Accepted', rejected: 'Rejected', assigned: 'Assigned',
+  investigating: 'Investigating', proposed: 'Resolution proposed', approved: 'Remedy approved',
+  verified: 'Remedy verified', closed: 'Closed',
+};
+const provinces: Record<string, string> = {
+  harare: 'Harare', bulawayo: 'Bulawayo', manicaland: 'Manicaland', masvingo: 'Masvingo',
+  midlands: 'Midlands', 'mash-central': 'Mashonaland Central', 'mash-east': 'Mashonaland East',
+  'mash-west': 'Mashonaland West', 'mat-north': 'Matabeleland North', 'mat-south': 'Matabeleland South',
+};
+const date = (value: string) => new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium', timeZone: 'Africa/Harare',
+}).format(new Date(value));
+
+function Failure({ error }: { error: unknown }) {
+  return error ? <p role="alert" className="error">{error instanceof Error ? error.message : 'An error occurred.'}</p> : null;
+}
+
+function Landing({ user }: { user: User | null }) {
+  return <>
+    <section className="hero">
+      <div className="hero-content">
+        <p className="eyebrow">Consumer protection · Zimbabwe</p>
+        <h1>Raise a concern.<br/>Follow it through.</h1>
+        <p>Submit a consumer complaint and follow its progress from registration to outcome.</p>
+        <div className="actions">
+          <Link className="button gold" to={user ? '/complaints/new' : '/register'}>Lodge a complaint <ArrowUpRight size={18}/></Link>
+          <Link className="button outline" to={user ? '/complaints' : '/login'}>Track my complaints</Link>
+        </div>
+      </div>
+      <div className="hero-mark" aria-hidden="true"><Scale size={180} strokeWidth={0.65}/></div>
+    </section>
+    <section className="overview">
+      <h2>How the complaint process works</h2>
+      <div className="tiles">
+        <article><FileText/><h3>Submit your complaint</h3><p>Tell us about the supplier, what happened and the outcome you’re seeking.</p></article>
+        <article><ClipboardList/><h3>Follow the review</h3><p>Use your complaint reference to locate the record and see its status history.</p></article>
+        <article><ShieldCheck/><h3>Check the outcome</h3><p>Return to your account to see when a remedy has been approved and verified.</p></article>
+      </div>
+    </section>
+  </>;
+}
+
+function Account({ registration = false }: { registration?: boolean }) {
+  const client = useQueryClient();
+  const [notice, setNotice] = useState("");
+  const [needsMfa, setNeedsMfa] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    try {
+      if (registration) {
+        const result = await api<{detail: string}>('register/', values);
+        setNotice(result.detail);
+      } else {
+        const result = await api<{user: User} | {mfa_required: true}>('login/', values);
+        if ('mfa_required' in result) {
+          setNeedsMfa(true);
+          return;
+        }
+        const session = result;
+        client.removeQueries({ predicate: query => query.queryKey[0] !== 'session' });
+        client.setQueryData(sessionKey, session);
+      }
+    } catch (error) { setError(error); } finally { setBusy(false); }
+  }
+  return <section className="panel narrow">
+    <h1>{registration ? 'Create a consumer account' : 'Sign in'}</h1>
+    {notice && <p role="status">{notice}</p>}
+    <form onSubmit={submit}>
+      <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
+      <label>Password <input type="password" name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 12 : undefined} maxLength={256} required/></label>
+      {needsMfa && <label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label>}
+      <Failure error={error}/>
+      <button disabled={busy || Boolean(notice)}>{registration ? 'Create account' : 'Sign in'}</button>
+      <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>
+      {!registration && <Link to="/recovery-email">Forgot your password?</Link>}
+      <Link to="/verification-email">Resend verification email</Link>
+    </form>
+  </section>;
+}
+
+function Dashboard({ user }: { user: User }) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [reference, setReference] = useState('');
+  const [status, setStatus] = useState('');
+  const params = new URLSearchParams({ page: String(page), search, status, reference });
+  const list = useQuery({ queryKey: ['complaints', user.username, params.toString()], queryFn: () => api<ComplaintPage>('complaints/?' + params) });
+  const metrics = useQuery({ queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/') });
+  return <section>
+    <div className="section-head">
+      <div><p className="eyebrow">Complaint workspace</p><h1>{user.roles.includes('consumer') ? 'My complaints' : 'Complaints inbox'}</h1></div>
+      {user.roles.includes('consumer') && <Link className="button" to="/complaints/new">Lodge a complaint</Link>}
+    </div>
+    <Failure error={metrics.error}/>
+    {metrics.isPending && <p role="status">Loading summary…</p>}
+    {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <div className="panel" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+    <div className="panel">
+      <form className="filters" onSubmit={event => {
+        event.preventDefault();
+        const values = new FormData(event.currentTarget);
+        setSearch(String(values.get('search')));
+        setReference(String(values.get('reference')));
+        setStatus(String(values.get('status')));
+        setPage(1);
+      }}>
+        <label>Search <input name="search" placeholder="Subject, supplier or description"/></label>
+        <label>Reference <input name="reference" placeholder="Full or partial reference"/></label>
+        <label>Status <select name="status"><option value="">All statuses</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <button><Search size={16}/> Search</button>
+      </form>
+      <Failure error={list.error}/>
+      {list.isPending && <p role="status">Loading complaints…</p>}
+      {list.data && (list.data.results.length ? <>
+        <div className="table-scroll"><table><thead><tr><th scope="col">Complaint</th><th scope="col">Supplier</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead><tbody>
+          {list.data.results.map(row => <tr key={row.reference}><td><Link to={'/complaints/' + row.reference}>{row.subject}</Link><small>{row.reference}</small></td><td>{row.supplier}</td><td><span className="status">{statuses[row.status]}</span></td><td>{date(row.created_at)}</td></tr>)}
+        </tbody></table></div>
+        <div className="pagination"><button disabled={!list.data.previous} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} · {list.data.count} records</span><button disabled={!list.data.next} onClick={() => setPage(page + 1)}>Next</button></div>
+      </> : <p>No complaints match your search.</p>)}
+    </div>
+  </section>;
+}
+
+function ComplaintDetail({ user }: { user: User }) {
+  const { reference } = useParams();
+  const client = useQueryClient();
+  const key = ['complaint', user.username, reference];
+  const result = useQuery({ queryKey: key, queryFn: () => api<Detail>('complaints/' + reference + '/') });
+  const [target, setTarget] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const record = result.data;
+  if (!record) return <>{result.isPending && <p role="status">Loading complaint…</p>}<Failure error={result.error}/></>;
+  async function advance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    setBusy(true);
+    setError(null);
+    try {
+      await api('complaints/' + reference + '/advance/', values);
+      form.reset();
+      setTarget('');
+      await Promise.all([client.invalidateQueries({queryKey: key}), client.invalidateQueries({queryKey: ['complaints']}), client.invalidateQueries({queryKey: ['metrics']}), client.invalidateQueries({queryKey: ['activity', user.username, reference]})]);
+    } catch (error) { setError(error); } finally { setBusy(false); }
+  }
+  const noteRequired = ['rejected', 'proposed', 'verified', 'closed'].includes(target);
+  return <section>
+    <Link to="/complaints">Complaints</Link><h1>{record.subject}</h1><p className="reference">{record.reference}</p>
+    <p><a href={"/api/v1/complaints/" + record.reference + "/acknowledgement/"} download>Download acknowledgement (PDF)</a></p>
+    <div className="detail-grid">
+      <div className="panel"><span className="status">{statuses[record.status]}</span><h2>Complaint details</h2>
+        <dl><dt>Supplier</dt><dd>{record.supplier}</dd><dt>Province</dt><dd>{provinces[record.province]}</dd><dt>Description</dt><dd>{record.description}</dd><dt>Requested remedy</dt><dd>{record.requested_remedy}</dd></dl>
+      </div>
+      <div className="panel"><h2>Status history</h2><ol className="timeline">{record.timeline.map((item, index) => <li key={index}><strong>{statuses[item.after]}</strong><small>{date(item.created_at)}{item.actor__username && " · " + item.actor__username}</small>{item.public_summary && <p>{item.public_summary}</p>}{item.note && <p>{item.note}</p>}{item.after === "assigned" && item.officer__username && <small>Assigned to {item.officer__username}</small>}</li>)}</ol></div>
+    </div>
+    {Object.keys(record.submission_details).length > 0 && <details className="panel workflow">
+      <summary>Submitted form details</summary>
+      <dl>{Object.entries(record.submission_details).filter(([, value]) => value !== null && value !== "").map(([name, value]) => <div key={name}>
+        <dt>{name.replaceAll("_", " ").replace(/^./, first => first.toUpperCase())}</dt><dd>{value === true ? "Yes" : value === false ? "No" : value}</dd>
+      </div>)}</dl>
+    </details>}
+    <Remedies reference={record.reference} username={user.username} status={record.status}/>
+    {record.can_access_mediation && <Mediation endpoint={"complaints/" + record.reference + "/mediation/"} username={user.username}/>}
+    {record.can_access_legal && <CaseLegal reference={record.reference} username={user.username}/>}
+    {record.can_use_advice && <Advisory reference={record.reference} username={user.username} canReview={record.can_review_advice}/>}
+    {record.can_control && <CaseControl reference={record.reference} username={user.username} status={record.status}/>}
+    {record.can_read_disclosures && <CaseDisclosures reference={record.reference} user={user} canDisclose={record.can_disclose}/>}
+    {record.can_read_investigation && <Investigation reference={record.reference} username={user.username} status={record.status}/>}
+    {record.can_read_assessments && <Assessment reference={record.reference} username={user.username} status={record.status}/>}
+    <Evidence key={"evidence-" + record.reference} reference={record.reference} username={user.username}/>
+    <CaseActivity key={record.reference} reference={record.reference} username={user.username}/>
+    {record.actions.length > 0 && <section className="panel workflow"><h2>Update workflow</h2><form onSubmit={advance}>
+      <label>Next status <select name="target" required value={target} onChange={event => setTarget(event.target.value)}><option value="">Select an action</option>{record.actions.map(action => <option key={action} value={action}>{statuses[action]}</option>)}</select></label>
+      {target === 'assigned' && <label>Officer <select name="officer" required defaultValue=""><option value="">Select an officer</option>{record.officers.map(officer => <option key={officer.id} value={officer.id}>{officer.username}</option>)}</select></label>}
+      <label>Internal workflow note <textarea name="note" maxLength={4000} required={noteRequired}/></label>
+      <label>Consumer-visible update <textarea name="public_summary" maxLength={4000}/></label>
+      <Failure error={error}/><button disabled={busy || !target}>Save status update</button>
+    </form></section>}
+  </section>;
+}
+
+function App() {
+  const { pathname } = useLocation();
+  const [signOutError, setSignOutError] = useState<unknown>(null);
+  const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
+  const user = session.data?.user ?? null;
+  const available = user ? workspaceModules(user.roles) : [];
+  const current = workspacePath(pathname);
+  const protect = (render: (actor: User) => ReactNode) => {
+    if (!user) return <Navigate to="/login" replace/>;
+    if (!available.some(item => item.path === current)) {
+      return <section className="panel"><h1>Module unavailable for this account</h1><Link to={workspaceHome(user.roles)}>Return to your workspace</Link></section>;
+    }
+    return render(user);
+  };
+  async function signOut() {
+    setSignOutError(null);
+    try {
+      await api('logout/', {});
+      window.location.replace('/');
+    } catch (error) { setSignOutError(error); }
+  }
+  return <>
+    <a className="skip" href="#main">Skip to content</a>
+    <header><Link className="brand" to="/"><span><Scale size={23}/></span><span>ICPCMS<small>Consumer complaints</small></span></Link>
+      <nav aria-label="Main navigation"><Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? <><Link to={workspaceHome(user.roles)}>Workspace</Link><button className="link-button" onClick={signOut}>Sign out</button></> : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
+    </header>
+    <div className={user && available.some(item => item.path === current) ? "module-layout" : undefined}>
+    {user && available.some(item => item.path === current) && <aside className="module-sidebar">
+      <p>{workspaceTitle(user.roles)}</p>
+      <nav aria-label="Workspace modules">
+        {available.map(item => <NavLink key={item.path} to={item.path} end>{item.label}</NavLink>)}
+      </nav>
+    </aside>}
+    <main id="main">
+      <Failure error={signOutError}/>
+      {session.isPending ? <p role="status">Loading workspace…</p> : session.isError ? <Failure error={session.error}/> :
+      <Routes>
+        <Route path="/" element={<Landing user={user}/>}/>
+        <Route path="/login" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="login"/>}/>
+        <Route path="/register" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="register" registration/>}/>
+        <Route path="/verify" element={<AccountRecovery key="verify" mode="verify"/>}/>
+        <Route path="/reset" element={<AccountRecovery key="reset" mode="reset"/>}/>
+        <Route path="/recovery-email" element={<AccountRecovery key="recovery-email" mode="recovery-email"/>}/>
+        <Route path="/verification-email" element={<AccountRecovery key="verification-email" mode="verification-email"/>}/>
+        <Route path="/resources" element={<Resources/>}/>
+        <Route path="/resources/:language/:id" element={<ResourceArticle/>}/>
+        <Route path="/escalations" element={protect(actor => <Escalations username={actor.username}/>)}/>
+        <Route path="/reports" element={protect(actor => <Operations username={actor.username}/>)}/>
+        <Route path="/editorial" element={protect(actor => <Editorial username={actor.username}/>)}/>
+        <Route path="/organisations" element={protect(actor => <OrganisationManager username={actor.username}/>)}/>
+        <Route path="/supplier" element={protect(actor => <SupplierPortal username={actor.username}/>)}/>
+        <Route path="/stakeholders" element={protect(actor => <Stakeholders user={actor}/>)}/>
+        <Route path="/administration" element={protect(actor => <Administration key={actor.username} user={actor}/>)}/>
+        <Route path="/recall-alerts" element={<Recalls key="public"/>}/>
+        <Route path="/recalls" element={protect(actor => <Recalls key={actor.username} user={actor}/>)}/>
+        <Route path="/profile" element={protect(actor => actor.roles.includes("consumer") ? <AccountProfile username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
+        <Route path="/assisted-intake" element={protect(actor => actor.roles.includes("intake") ? <AssistedIntake/> : <Navigate to="/complaints" replace/>)}/>
+        <Route path="/legal-templates" element={protect(actor => actor.roles.includes("super_admin") ? <NoticeTemplates username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
+        <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
+        <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
+        <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
+        <Route path="/complaints/:reference" element={protect(actor => <ComplaintDetail user={actor}/>)}/>
+        <Route path="*" element={<section className="panel"><h1>Page unavailable</h1><Link to="/">Return home</Link></section>}/>
+      </Routes>}
+    </main>
+    </div>
+    <footer><strong>ICPCMS</strong><span>Proposed by Mornipac Consultants · Development workspace</span></footer>
+  </>;
+}
+
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={new QueryClient()}><BrowserRouter><App/></BrowserRouter></QueryClientProvider>);

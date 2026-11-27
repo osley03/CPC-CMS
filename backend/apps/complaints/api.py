@@ -1,0 +1,126 @@
+from django.contrib.auth import get_user_model
+from django.db.models import Count, Q
+from rest_framework import filters, mixins, serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+from drf_spectacular.utils import extend_schema
+
+from apps.accounts.models import Role
+from apps.ai_assistant.api import ADVISORS, AdviceActions
+from apps.casework.api import CaseworkActions
+from apps.casework.assessment import AssessmentActions
+from apps.casework.investigations import INVESTIGATION_ROLES, InvestigationActions
+from apps.casework.remedies import RemedyActions
+from apps.casework.scheduling import SchedulingActions
+from apps.casework.services import CLOSED, STAFF_ACTIONS, case_roles
+from apps.evidence.api import EvidenceActions
+from apps.partners.api import StaffDisclosureActions
+from apps.legal.api import LEGAL_ROLES, LegalActions
+from apps.mediation.api import MediationActions
+from .acknowledgement import AcknowledgementActions
+from .drafts import DraftActions
+from .management_api import ManagementActions
+from .intake import IntakeActions
+from .models import Complaint, Status
+from .services import allowed_actions, submit, transition, visible_to
+
+
+class ComplaintSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Complaint
+        fields = ["reference", "subject", "supplier", "description", "requested_remedy", "province",
+                  "status", "source", "created_at", "updated_at"]
+        read_only_fields = ["reference", "status", "source", "created_at", "updated_at"]
+
+    description = serializers.CharField(max_length=12000)
+    requested_remedy = serializers.CharField(max_length=4000)
+
+    def create(self, validated_data):
+        return submit(self.context["request"].user, validated_data)
+
+
+class TransitionSerializer(serializers.Serializer):
+    target = serializers.ChoiceField(choices=Status.choices)
+    note = serializers.CharField(max_length=4000, required=False, allow_blank=True)
+    officer = serializers.IntegerField(min_value=1, required=False)
+    public_summary = serializers.CharField(max_length=4000, required=False, allow_blank=True)
+
+
+class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions, LegalActions, SchedulingActions, AdviceActions, AcknowledgementActions, IntakeActions, RemedyActions, ManagementActions, StaffDisclosureActions, DraftActions, EvidenceActions, CaseworkActions, mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    serializer_class = ComplaintSerializer
+    lookup_field = "reference"
+    lookup_value_regex = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["subject", "supplier", "description"]
+
+    def get_queryset(self):
+        if not self.request.user.is_authenticated:
+            return Complaint.objects.none()
+        return visible_to(self.request.user)
+
+    def filter_queryset(self, queryset):
+        if self.action != "list":
+            return queryset
+        status = self.request.query_params.get("status")
+        if status:
+            if status not in Status.values:
+                raise ValidationError({"status": "Unknown status."})
+            queryset = queryset.filter(status=status)
+        reference = self.request.query_params.get("reference", "").strip()
+        if reference:
+            queryset = queryset.filter(reference__icontains=reference.replace("-", ""))
+        return super().filter_queryset(queryset)
+
+    def perform_create(self, serializer):
+        if not self.request.user.grants.filter(role=Role.CONSUMER).exists():
+            raise PermissionDenied()
+        serializer.save()
+
+    def retrieve(self, request, *args, **kwargs):
+        complaint = self.get_object()
+        actions = allowed_actions(request.user, complaint)
+        officers = []
+        if Status.ASSIGNED in actions:
+            officers = list(get_user_model().objects.filter(
+                is_active=True, grants__role=Role.OFFICER, grants__province=complaint.province
+            ).order_by("username").values("id", "username"))
+        case_access = case_roles(request.user, complaint)
+        staff_reader = bool(case_access & STAFF_ACTIONS.keys())
+        timeline_fields = ["after", "created_at", "public_summary"]
+        if staff_reader:
+            timeline_fields += ["note", "actor__username", "officer__username"]
+        return Response({
+            **self.get_serializer(complaint).data,
+            "submission_details": complaint.submission_details,
+            "can_read_disclosures": staff_reader,
+            "can_read_investigation": bool(case_access & INVESTIGATION_ROLES),
+            "can_read_assessments": bool(case_access & {Role.INTAKE, Role.SUPERVISOR}),
+            "can_access_legal": bool(case_access & LEGAL_ROLES),
+            "can_access_mediation": bool(case_access & {Role.CONSUMER, Role.SUPERVISOR, Role.MEDIATOR}),
+            "can_use_advice": bool(case_access & ADVISORS),
+            "can_review_advice": Role.SUPERVISOR in case_access,
+            "can_control": bool(case_access & {Role.MANAGER, Role.SUPERVISOR}),
+            "can_disclose": complaint.status not in CLOSED and bool(case_roles(request.user, complaint) & {Role.OFFICER, Role.SUPERVISOR}),
+            "actions": actions,
+            "officers": officers,
+            "timeline": list(complaint.events.values(*timeline_fields)),
+        })
+
+    @extend_schema(request=TransitionSerializer, responses=ComplaintSerializer)
+    @action(detail=True, methods=["post"])
+    def advance(self, request, reference=None):
+        complaint = self.get_object()
+        data = TransitionSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        updated = transition(request.user, complaint.reference, **data.validated_data)
+        return Response(self.get_serializer(updated).data)
+
+    @action(detail=False, methods=["get"])
+    def metrics(self, request):
+        return Response(self.get_queryset().aggregate(
+            total=Count("pk"),
+            submitted=Count("pk", filter=Q(status=Status.SUBMITTED)),
+            active=Count("pk", filter=~Q(status__in=[Status.CLOSED, Status.REJECTED])),
+            closed=Count("pk", filter=Q(status=Status.CLOSED)),
+        ))

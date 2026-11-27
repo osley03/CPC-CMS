@@ -1,0 +1,31 @@
+export type User = { username: string; roles: string[] };
+export type Complaint = {
+  reference: string; subject: string; supplier: string; description: string;
+  requested_remedy: string; province: string; status: string; created_at: string;
+};
+export type Detail = Complaint & {
+  can_read_disclosures: boolean; can_read_assessments: boolean; can_read_investigation: boolean; can_disclose: boolean; can_control: boolean; can_access_legal: boolean; can_access_mediation: boolean; can_use_advice: boolean; can_review_advice: boolean;
+  actions: string[]; officers: { id: number; username: string }[];
+  submission_details: Record<string, string | boolean | null>;
+  timeline: { after: string; public_summary: string; created_at: string; note?: string; actor__username?: string; officer__username?: string }[];
+};
+export type ComplaintPage = { count: number; next: string | null; previous: string | null; results: Complaint[] };
+export type Metrics = { total: number; submitted: number; active: number; closed: number };
+
+export async function api<T>(path: string, body?: unknown, method: "POST" | "PATCH" = "POST"): Promise<T> {
+  const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? '';
+  const response = await fetch('/api/v1/' + path, {
+    credentials: 'same-origin',
+    ...(body === undefined ? {} : {
+      method,
+      headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), 'X-CSRFToken': decodeURIComponent(csrf) },
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data?.detail ?? (data && Object.values(data).flat().join(' '));
+    throw new Error(detail || 'The request could not be completed.');
+  }
+  return data as T;
+}

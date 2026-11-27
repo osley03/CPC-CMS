@@ -1,0 +1,168 @@
+import json
+
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
+from django.http import JsonResponse
+from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_http_methods, require_POST
+
+from .actions import confirm_email, find_user, send_account_link, verified
+from .models import Grant, Role, TotpFactor, Verification
+from .security import quota_allows, verify_totp
+
+User = get_user_model()
+
+
+def identity(user):
+    if not user.is_authenticated:
+        return None
+    return {"username": user.username, "roles": list(user.grants.values_list("role", flat=True).distinct())}
+
+
+@ensure_csrf_cookie
+@require_http_methods(["GET"])
+def session(request):
+    return JsonResponse({"user": identity(request.user)})
+
+
+def payload(request):
+    data = json.loads(request.body)
+    if not isinstance(data, dict):
+        raise ValueError
+    return data
+
+
+def email_address(data):
+    email = data.get("email", "")
+    if not isinstance(email, str) or len(email) > 150:
+        raise ValueError
+    email = email.strip().lower()
+    validate_email(email)
+    return email
+
+
+def password_value(data):
+    password = data.get("password", "")
+    if not isinstance(password, str) or not 1 <= len(password) <= 256:
+        raise ValueError
+    return password
+
+
+def contact_quota(request, operation, email, limit):
+    # The gateway is the only trusted source of a forwarded client address.
+    address = request.META.get("HTTP_X_REAL_IP") if settings.ICPCMS_TRUST_GATEWAY else request.META.get("REMOTE_ADDR")
+    return quota_allows(f"{operation}-ip", address, limit * 5) and quota_allows(operation, email, limit)
+
+
+def limit_response():
+    return JsonResponse({"detail": "Too many attempts. Please try again later."}, status=429)
+
+
+@require_POST
+def sign_in(request):
+    try:
+        data = payload(request)
+        email, password = email_address(data), password_value(data)
+    except (ValueError, ValidationError):
+        return JsonResponse({"detail": "Enter a valid email and password."}, status=400)
+    if not contact_quota(request, "login", email, 15):
+        return limit_response()
+    user = authenticate(request, username=email, password=password)
+    if user is None:
+        return JsonResponse({"detail": "Incorrect email or password."}, status=403)
+    if not verified(user):
+        return JsonResponse({"detail": "Verify your email address before signing in."}, status=403)
+    if user.grants.exclude(role=Role.CONSUMER).exists():
+        demo = settings.DEBUG and email in {f"{role.value}@demo.example" for role in Role}
+        if not demo or TotpFactor.objects.filter(user=user).exists():
+            code = data.get("otp")
+            if not code:
+                return JsonResponse({"mfa_required": True})
+            if not verify_totp(user, code):
+                return JsonResponse({"detail": "The authenticator code is invalid or expired."}, status=403)
+    login(request, user)
+    return JsonResponse({"user": identity(user)})
+
+
+@require_POST
+def register(request):
+    try:
+        data = payload(request)
+        email, password = email_address(data), password_value(data)
+        if not contact_quota(request, "register", email, 4):
+            return limit_response()
+        validate_password(password, User(username=email, email=email))
+        with transaction.atomic():
+            user = User.objects.create_user(username=email, email=email, password=password)
+            Grant.objects.create(user=user, role=Role.CONSUMER)
+    except ValidationError as error:
+        return JsonResponse({"detail": " ".join(error.messages)}, status=400)
+    except ValueError:
+        return JsonResponse({"detail": "Enter a valid email and password."}, status=400)
+    except IntegrityError:
+        return JsonResponse({"detail": "An account could not be created with those details."}, status=400)
+    if not send_account_link(user, "verify"):
+        return JsonResponse({"created": True, "detail": "Your account was created. Request a new verification email when delivery is available."}, status=201)
+    return JsonResponse({"created": True, "detail": "Check your email for a verification link."}, status=201)
+
+
+@require_POST
+def verify_email(request):
+    try:
+        data = payload(request)
+        token = data.get("token")
+        valid = isinstance(token, str) and len(token) <= 128 and confirm_email(data.get("uid"), token)
+    except ValueError:
+        valid = False
+    if not valid:
+        return JsonResponse({"detail": "This verification link is invalid or expired."}, status=400)
+    return JsonResponse({"detail": "Email address verified. You can sign in."})
+
+
+@require_POST
+def request_link(request, operation):
+    try:
+        email = email_address(payload(request))
+    except (ValueError, ValidationError):
+        return JsonResponse({"detail": "Enter a valid email address."}, status=400)
+    if not contact_quota(request, operation, email, 4):
+        return limit_response()
+    user = User.objects.filter(username=email, is_active=True).first()
+    if user and ((operation == "verify" and not verified(user)) or
+                 (operation == "reset" and (verified(user) or not user.has_usable_password()))):
+        send_account_link(user, operation)
+    return JsonResponse({"detail": "If the account is eligible, an email has been sent."})
+
+
+@require_POST
+@transaction.atomic
+def reset_password(request):
+    try:
+        data = payload(request)
+        password = password_value(data)
+        token = data.get("token")
+        user = find_user(data.get("uid"), lock=True)
+        if user is None or not isinstance(token, str) or len(token) > 128 or not default_token_generator.check_token(user, token):
+            raise ValueError
+        validate_password(password, user)
+    except ValidationError as error:
+        return JsonResponse({"detail": " ".join(error.messages)}, status=400)
+    except ValueError:
+        return JsonResponse({"detail": "The recovery link or password is invalid."}, status=400)
+    initial_password = not user.has_usable_password()
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    if initial_password:
+        Verification.objects.update_or_create(user=user, defaults={"email": user.email})
+    return JsonResponse({"detail": "Password changed. Sign in with your new password."})
+
+
+@require_POST
+def sign_out(request):
+    logout(request)
+    return JsonResponse({"user": None})

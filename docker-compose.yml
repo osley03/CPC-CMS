@@ -1,0 +1,78 @@
+x-backend: &backend
+  build: ./backend
+  environment:
+    DJANGO_DEBUG: "1"
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+    DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+    POSTGRES_HOST: db
+    POSTGRES_DB: ${POSTGRES_DB:-icpcms}
+    POSTGRES_USER: ${POSTGRES_USER:-icpcms}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    ICPCMS_PUBLIC_URL: ${ICPCMS_PUBLIC_URL:-http://localhost:8080}
+    ICPCMS_REDIS_URL: redis://redis:6379/0
+    ICPCMS_ESCALATION_GRACE_HOURS: ${ICPCMS_ESCALATION_GRACE_HOURS:-24}
+    ICPCMS_CLAMD_HOST: clamav
+    ICPCMS_TRUST_GATEWAY: "1"
+    ICPCMS_EVIDENCE_DIR: /var/lib/icpcms/evidence
+  volumes:
+    - evidence_data:/var/lib/icpcms/evidence
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-icpcms}
+      POSTGRES_USER: ${POSTGRES_USER:-icpcms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+  clamav:
+    image: ${ICPCMS_CLAMAV_IMAGE:-clamav/clamav:stable}
+    volumes:
+      - antivirus_definitions:/var/lib/clamav
+  backend:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: [sh, -c, "python manage.py migrate && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+  worker:
+    <<: *backend
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      clamav:
+        condition: service_started
+    command: [celery, -A, config.celery, worker, --loglevel=info, --concurrency=2]
+  beat:
+    <<: *backend
+    depends_on:
+      worker:
+        condition: service_started
+    command: [celery, -A, config.celery, beat, --loglevel=info, --schedule=/tmp/icpcms-celerybeat]
+  gateway:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  postgres_data:
+  evidence_data:
+  antivirus_definitions:
