@@ -12,9 +12,11 @@ export type Detail = Complaint & {
 export type ComplaintPage = { count: number; next: string | null; previous: string | null; results: Complaint[] };
 export type Metrics = { total: number; submitted: number; active: number; closed: number };
 
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
 export async function api<T>(path: string, body?: unknown, method: "POST" | "PATCH" = "POST"): Promise<T> {
   const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? '';
-  const response = await fetch('/api/v1/' + path, {
+  const response = await fetch(apiBaseUrl + '/api/v1/' + path, {
     credentials: 'same-origin',
     ...(body === undefined ? {} : {
       method,

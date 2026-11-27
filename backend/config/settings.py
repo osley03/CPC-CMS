@@ -35,6 +35,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.middleware.Cors",
     "config.middleware.PrivateApiResponses",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -71,6 +72,9 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 development_origins = "http://127.0.0.1:5173,http://localhost:5173" if DEBUG else ""
 CSRF_TRUSTED_ORIGINS = list(filter(None, os.getenv("DJANGO_TRUSTED_ORIGINS", development_origins).split(",")))
+CORS_ALLOWED_ORIGINS = set(filter(None, os.getenv("ICPCMS_CORS_ORIGINS", "").split(",")))
+if os.getenv("ICPCMS_CROSS_ORIGIN") == "1":
+    SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "None"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher", "django.contrib.auth.hashers.PBKDF2PasswordHasher"]
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
