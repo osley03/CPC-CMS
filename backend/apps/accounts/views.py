@@ -73,7 +73,8 @@ def sign_in(request):
         email, password = email_address(data), password_value(data)
     except (ValueError, ValidationError):
         return JsonResponse({"detail": "Enter a valid email and password."}, status=400)
-    if not contact_quota(request, "login", email, 15):
+    is_super_admin = Grant.objects.filter(user__username=email, role=Role.SUPER_ADMIN).exists()
+    if not contact_quota(request, "login", email, 3 if is_super_admin else 15):
         return limit_response()
     user = authenticate(request, username=email, password=password)
     if user is None:
