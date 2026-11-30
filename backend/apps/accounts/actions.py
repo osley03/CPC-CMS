@@ -1,4 +1,5 @@
 from smtplib import SMTPException
+from html import escape
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -28,10 +29,32 @@ def account_link(user, operation):
 
 def send_account_link(user, operation):
     link = account_link(user, operation)
-    title = "Verify your email address" if operation == "verify" else "Reset your account password"
+    is_verification = operation == "verify"
+    action = "Confirm your email address" if is_verification else "Reset your account password"
+    title = f"Consumer Protection Commission — {action}"
+    message = (
+        "Consumer Protection Commission\n"
+        "Complaint Management System\n\n"
+        f"{action}\n\n"
+        "Thank you for using the Consumer Protection Commission Complaint Management System. "
+        f"Use this secure link to {action.lower()}:\n\n{link}\n\n"
+        "If you did not request this email, you can safely ignore it.\n\n"
+        "Consumer Protection Commission"
+    )
+    html_message = (
+        "<div style=\"font-family:Arial,sans-serif;color:#142b45;max-width:600px;margin:auto\">"
+        "<div style=\"background:#0b3d24;color:#fff;padding:24px;border-radius:8px 8px 0 0\">"
+        "<h1 style=\"margin:0;font-size:22px\">Consumer Protection Commission</h1>"
+        "<p style=\"margin:8px 0 0\">Complaint Management System</p></div>"
+        "<div style=\"border:1px solid #e2e8f0;padding:24px;border-radius:0 0 8px 8px\">"
+        f"<h2>{escape(action)}</h2>"
+        "<p>Thank you for using the Consumer Protection Commission Complaint Management System.</p>"
+        f"<p><a href=\"{escape(link, quote=True)}\" style=\"display:inline-block;background:#14532d;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none\">{escape(action)}</a></p>"
+        "<p>If you did not request this email, you can safely ignore it.</p>"
+        "</div></div>"
+    )
     try:
-        send_mail(title, f"{title}\n\n{link}\n\nIgnore this email if you did not request it.",
-                  settings.DEFAULT_FROM_EMAIL, [user.email])
+        send_mail(title, message, settings.DEFAULT_FROM_EMAIL, [user.email], html_message=html_message)
     except (SMTPException, OSError):
         return False
     return True
