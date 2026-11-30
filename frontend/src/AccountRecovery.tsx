@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from './api';
 
 type Mode = 'verify' | 'reset' | 'recovery-email' | 'verification-email';
@@ -10,6 +10,7 @@ const titles: Record<Mode, string> = {
 
 export function AccountRecovery({ mode }: { mode: Mode }) {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -25,8 +26,9 @@ export function AccountRecovery({ mode }: { mode: Mode }) {
     const values = Object.fromEntries(new FormData(event.currentTarget));
     try {
       const result = await api<{detail: string}>(mode + '/', isLink ? {...values, uid, token} : values);
-      setStatus(result.detail);
+      setStatus(mode === 'verify' ? 'Email address verified. Redirecting you to sign in…' : result.detail);
       if (isLink) window.history.replaceState(null, '', window.location.pathname);
+      if (mode === 'verify') window.setTimeout(() => navigate('/login', {replace: true}), 1600);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The request failed.');
     } finally { setBusy(false); }
