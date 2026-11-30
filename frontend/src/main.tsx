@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, NavLink } from 'react-router-dom';
-import { ArrowUpRight, ClipboardList, Eye, EyeOff, FileText, Scale, Search, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, ClipboardList, Eye, EyeOff, FileText, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Scale, Search, ShieldCheck, UserRound, X } from 'lucide-react';
 
 import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
 import './styles.css';
@@ -224,9 +224,13 @@ function ComplaintDetail({ user }: { user: User }) {
 function App() {
   const { pathname } = useLocation();
   const [signOutError, setSignOutError] = useState<unknown>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
   const user = session.data?.user ?? null;
   const available = user ? workspaceModules(user.roles) : [];
+  const closeSidebarOnPhone = () => {
+    if (window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
+  };
   const current = workspacePath(pathname);
   const protect = (render: (actor: User) => ReactNode) => {
     if (!user) return <Navigate to="/login" replace/>;
@@ -245,14 +249,19 @@ function App() {
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header><Link className="brand" to="/"><span><Scale size={23}/></span><span>ICPCMS<small>Consumer complaints</small></span></Link>
-      <nav aria-label="Main navigation"><Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? <><Link to={workspaceHome(user.roles)}>Workspace</Link><button className="link-button" onClick={signOut}>Sign out</button></> : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
+      <nav aria-label="Main navigation"><Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? <button className="workspace-toggle" type="button" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Close workspace menu' : 'Open workspace menu'} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar">{sidebarOpen ? <PanelLeftClose size={19}/> : <Menu size={19}/>}<span>Workspace</span></button> : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
     </header>
-    <div className={user && available.some(item => item.path === current) ? "module-layout" : undefined}>
-    {user && available.some(item => item.path === current) && <aside className="module-sidebar">
-      <p>{workspaceTitle(user.roles)}</p>
+    {user && sidebarOpen && <button className="sidebar-scrim" type="button" aria-label="Close workspace menu" onClick={() => setSidebarOpen(false)}/>}
+    <div className={user ? `module-layout ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}` : undefined}>
+    {user && <aside className="module-sidebar" id="workspace-sidebar">
+      <div className="sidebar-head"><div><span className="sidebar-kicker">Workspace</span><p>{workspaceTitle(user.roles)}</p></div><button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close workspace menu"><X size={19}/></button></div>
       <nav aria-label="Workspace modules">
-        {available.map(item => <NavLink key={item.path} to={item.path} end>{item.label}</NavLink>)}
+        {available.map(item => <NavLink key={item.path} to={item.path} end onClick={closeSidebarOnPhone}>{item.label}</NavLink>)}
       </nav>
+      <div className="sidebar-footer">
+        {user.roles.includes('consumer') && <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/>My profile</Link>}
+        <button type="button" onClick={signOut}><LogOut size={17}/>Sign out</button>
+      </div>
     </aside>}
     <main id="main">
       <Failure error={signOutError}/>
