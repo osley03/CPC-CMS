@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, NavLink } from 'react-router-dom';
-import { ArrowUpRight, ClipboardList, FileText, Scale, Search, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, ClipboardList, Eye, EyeOff, FileText, Scale, Search, ShieldCheck } from 'lucide-react';
 
 import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
 import './styles.css';
@@ -76,11 +76,17 @@ function Account({ registration = false }: { registration?: boolean }) {
   const [needsMfa, setNeedsMfa] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (registration && values.password !== values.confirm_password) {
+      setError(new Error('Passwords do not match.'));
+      setBusy(false);
+      return;
+    }
     try {
       if (registration) {
         const result = await api<{detail: string}>('register/', values);
@@ -102,13 +108,14 @@ function Account({ registration = false }: { registration?: boolean }) {
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={submit}>
       <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
-      <label>Password <input type="password" name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 12 : undefined} maxLength={256} required/></label>
+      <label>Password <span className="password-input"><input type={showPassword ? 'text' : 'password'} name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 12 : undefined} maxLength={256} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
+      {registration && <label>Confirm password <input type={showPassword ? 'text' : 'password'} name="confirm_password" autoComplete="new-password" minLength={12} maxLength={256} required/></label>}
       {needsMfa && <label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label>}
       <Failure error={error}/>
       <button disabled={busy || Boolean(notice)}>{registration ? 'Create account' : 'Sign in'}</button>
       <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>
       {!registration && <Link to="/recovery-email">Forgot your password?</Link>}
-      <Link to="/verification-email">Resend verification email</Link>
+      <Link to="/verification-email">Resend confirmation email</Link>
     </form>
   </section>;
 }

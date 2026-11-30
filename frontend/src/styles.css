@@ -9,6 +9,7 @@ main{max-width:1260px;margin:auto;padding:2rem max(4vw,1rem) 4rem;min-height:75v
 .case-entries{list-style:none;padding:0}.case-entries li{border-top:1px solid var(--border);padding:1rem 0}.case-entries h3{margin:.6rem 0 .25rem}.case-entries p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.6rem 0}
 input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .long-text{white-space:pre-wrap;overflow-wrap:anywhere}header nav{flex-wrap:wrap}
+.password-input{display:flex;align-items:center;position:relative}.password-input input{padding-right:2.8rem}.password-toggle{align-items:center;background:transparent;border:0;color:var(--navy);display:inline-flex;min-height:0;padding:.45rem;position:absolute;right:.2rem}.password-toggle:hover{color:var(--gold)}
 .module-layout {
   display: grid;
   grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);

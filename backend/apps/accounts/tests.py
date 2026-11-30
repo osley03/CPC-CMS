@@ -11,7 +11,7 @@ class SessionTests(TestCase):
     def setUp(self):
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.get("/api/v1/session/")
-        self.credentials = {"email": "fictional@example.com", "password": "Sample-only-Strong-!217"}
+        self.credentials = {"email": "fictional@example.com", "password": "Sample-only-Strong-!217", "confirm_password": "Sample-only-Strong-!217"}
 
     def post(self, operation, data):
         return self.browser.post(
