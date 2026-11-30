@@ -55,6 +55,7 @@ urlpatterns = [
     path("api/v1/login/", views.sign_in),
     path("api/v1/logout/", views.sign_out),
     path("api/v1/register/", views.register),
+    path("api/v1/initialize-super-admin/", views.initialize_super_admin),
     path("api/v1/verify/", views.verify_email),
     path("api/v1/verification-email/", views.request_link, {"operation": "verify"}),
     path("api/v1/recovery-email/", views.request_link, {"operation": "reset"}),

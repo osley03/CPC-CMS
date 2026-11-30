@@ -23,6 +23,7 @@ import { Administration } from './Administration';
 import { Recalls } from './Recalls';
 import { AccountProfile, AssistedIntake } from './AccountProfile';
 import { Advisory } from './Advisory';
+import { InitialAdmin } from './InitialAdmin';
 import { CaseLegal, NoticeTemplates } from './Legal';
 import { Mediation } from './Mediation';
 
@@ -274,6 +275,7 @@ function App() {
         <Route path="/reset" element={<AccountRecovery key="reset" mode="reset"/>}/>
         <Route path="/recovery-email" element={<AccountRecovery key="recovery-email" mode="recovery-email"/>}/>
         <Route path="/verification-email" element={<AccountRecovery key="verification-email" mode="verification-email"/>}/>
+        <Route path="/setup-super-admin" element={<InitialAdmin/>}/>
         <Route path="/resources" element={<Resources/>}/>
         <Route path="/resources/:language/:id" element={<ResourceArticle/>}/>
         <Route path="/escalations" element={protect(actor => <Escalations username={actor.username}/>)}/>

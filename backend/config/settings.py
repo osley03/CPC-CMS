@@ -123,6 +123,7 @@ if os.getenv("ICPCMS_EVIDENCE_BUCKET"):
         "object_parameters": {"ServerSideEncryption": "AES256"},
     }}
 ICPCMS_TOTP_KEY = os.getenv("ICPCMS_TOTP_KEY", "")
+ICPCMS_INITIAL_ADMIN_TOKEN = os.getenv("ICPCMS_INITIAL_ADMIN_TOKEN", "")
 ICPCMS_TRUST_GATEWAY = os.getenv("ICPCMS_TRUST_GATEWAY") == "1"
 
 CELERY_BROKER_URL = os.getenv("ICPCMS_REDIS_URL", "redis://localhost:6379/0")

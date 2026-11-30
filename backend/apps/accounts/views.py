@@ -1,4 +1,7 @@
 import json
+from hmac import compare_digest
+
+import pyotp
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
@@ -13,7 +16,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .actions import confirm_email, find_user, send_account_link, verified
 from .models import Grant, Role, TotpFactor, Verification
-from .security import quota_allows, verify_totp
+from .security import cipher, quota_allows, verify_totp
 
 User = get_user_model()
 
@@ -111,6 +114,40 @@ def register(request):
     if not send_account_link(user, "verify"):
         return JsonResponse({"created": True, "detail": "Your account was created. Request a new verification email when delivery is available."}, status=201)
     return JsonResponse({"created": True, "detail": "Check your email for a verification link."}, status=201)
+
+
+@require_POST
+@transaction.atomic
+def initialize_super_admin(request):
+    if Grant.objects.filter(role=Role.SUPER_ADMIN).exists():
+        return JsonResponse({"detail": "Initial administrator setup is no longer available."}, status=404)
+    try:
+        data = payload(request)
+        email, password = email_address(data), password_value(data)
+        token = data.get("bootstrap_token", "")
+        if (not settings.ICPCMS_INITIAL_ADMIN_TOKEN or not isinstance(token, str) or
+                not compare_digest(token, settings.ICPCMS_INITIAL_ADMIN_TOKEN)):
+            return JsonResponse({"detail": "The setup token is invalid."}, status=403)
+        if data.get("confirm_password") != password:
+            raise ValueError
+        if not settings.ICPCMS_TOTP_KEY:
+            return JsonResponse({"detail": "Administrator security setup is not configured."}, status=503)
+        if not contact_quota(request, "initial-admin", email, 3):
+            return limit_response()
+        validate_password(password, User(username=email, email=email))
+        secret = pyotp.random_base32()
+        user = User.objects.create_user(username=email, email=email, password=password)
+        Grant.objects.create(user=user, role=Role.SUPER_ADMIN)
+        Verification.objects.create(user=user, email=email)
+        TotpFactor.objects.create(user=user, encrypted_secret=cipher().encrypt(secret.encode("ascii")).decode("ascii"))
+    except ValidationError as error:
+        return JsonResponse({"detail": " ".join(error.messages)}, status=400)
+    except (ValueError, IntegrityError):
+        return JsonResponse({"detail": "The administrator account could not be created."}, status=400)
+    return JsonResponse({
+        "detail": "Super Administrator created. Add the setup key to your authenticator before signing in.",
+        "totp_secret": secret,
+    }, status=201)
 
 
 @require_POST
