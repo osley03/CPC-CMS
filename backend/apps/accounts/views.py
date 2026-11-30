@@ -73,8 +73,7 @@ def sign_in(request):
         email, password = email_address(data), password_value(data)
     except (ValueError, ValidationError):
         return JsonResponse({"detail": "Enter a valid email and password."}, status=400)
-    is_super_admin = Grant.objects.filter(user__username=email, role=Role.SUPER_ADMIN).exists()
-    if not contact_quota(request, "login", email, 3 if is_super_admin else 15):
+    if not contact_quota(request, "login", email, 15):
         return limit_response()
     user = authenticate(request, username=email, password=password)
     if user is None:
@@ -120,8 +119,8 @@ def register(request):
 @require_POST
 @transaction.atomic
 def initialize_super_admin(request):
-    if Grant.objects.filter(role=Role.SUPER_ADMIN).exists():
-        return JsonResponse({"detail": "Initial administrator setup is no longer available."}, status=404)
+    if Grant.objects.filter(role=Role.SUPER_ADMIN).count() >= 3:
+        return JsonResponse({"detail": "The maximum number of Super Administrator accounts has been created."}, status=404)
     try:
         data = payload(request)
         email, password = email_address(data), password_value(data)

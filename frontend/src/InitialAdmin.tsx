@@ -19,8 +19,8 @@ export function InitialAdmin() {
     finally { setBusy(false); }
   }
   return <section className="panel narrow initial-admin">
-    <ShieldCheck size={34}/><h1>Initial Super Administrator setup</h1>
-    {!secret ? <><p>This one-time screen is disabled as soon as the first Super Administrator is created.</p>
+    <ShieldCheck size={34}/><h1>Super Administrator setup</h1>
+    {!secret ? <><p>This protected screen is disabled after three Super Administrator accounts have been created.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <form onSubmit={submit}>
         <label>Email address <input name="email" type="email" autoComplete="email" maxLength={150} required/></label>
