@@ -41,7 +41,7 @@ export function AccountRecovery({ mode }: { mode: Mode }) {
     {error && <p className="error" role="alert">{error}</p>}
     {!status && !invalidLink && <form onSubmit={submit}>
       {!isLink && <label>Email address <input name="email" type="email" autoComplete="email" maxLength={150} required/></label>}
-      {mode === 'reset' && <label>New password <input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required/></label>}
+      {mode === 'reset' && <label>New password <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={256} required/><small>Use 8+ characters with uppercase, lowercase, number and symbol.</small></label>}
       <button disabled={busy}>{mode === 'verify' ? 'Verify address' : mode === 'reset' ? 'Save password' : 'Send email'}</button>
     </form>}
     <div className="actions"><Link to="/login">Return to sign in</Link></div>

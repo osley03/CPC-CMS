@@ -56,6 +56,14 @@ def password_value(data):
     return password
 
 
+def validate_password_strength(password):
+    if (len(password) < 8 or not any(character.isupper() for character in password) or
+            not any(character.islower() for character in password) or
+            not any(character.isdigit() for character in password) or
+            not any(not character.isalnum() for character in password)):
+        raise ValidationError("Use at least 8 characters with uppercase, lowercase, number and symbol.")
+
+
 def contact_quota(request, operation, email, limit):
     # The gateway is the only trusted source of a forwarded client address.
     address = request.META.get("HTTP_X_REAL_IP") if settings.ICPCMS_TRUST_GATEWAY else request.META.get("REMOTE_ADDR")
@@ -103,6 +111,7 @@ def register(request):
             return JsonResponse({"detail": "An account already exists for this email address. Sign in or reset your password."}, status=400)
         if not contact_quota(request, "register", email, 4):
             return limit_response()
+        validate_password_strength(password)
         validate_password(password, User(username=email, email=email))
         with transaction.atomic():
             user = User.objects.create_user(username=email, email=email, password=password)
@@ -136,6 +145,7 @@ def initialize_super_admin(request):
             return JsonResponse({"detail": "Administrator security setup is not configured."}, status=503)
         if not contact_quota(request, "initial-admin", email, 3):
             return limit_response()
+        validate_password_strength(password)
         validate_password(password, User(username=email, email=email))
         secret = pyotp.random_base32()
         user = User.objects.create_user(username=email, email=email, password=password)
@@ -190,6 +200,7 @@ def reset_password(request):
         user = find_user(data.get("uid"), lock=True)
         if user is None or not isinstance(token, str) or len(token) > 128 or not default_token_generator.check_token(user, token):
             raise ValueError
+        validate_password_strength(password)
         validate_password(password, user)
     except ValidationError as error:
         return JsonResponse({"detail": " ".join(error.messages)}, status=400)
