@@ -238,13 +238,32 @@ function App() {
   const showWorkspace = Boolean(user && available.some(item => item.path === current));
   useEffect(() => {
     if (!user) return;
+    let ended = false;
+    let idleTimer: number | undefined;
     const endSession = () => {
+      if (ended) return;
+      ended = true;
       const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? '';
       fetch('/api/v1/logout/', { method: 'POST', credentials: 'same-origin', keepalive: true,
         headers: {'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrf)}, body: '{}' }).catch(() => undefined);
+      window.location.replace('/login');
     };
+    const resetIdleTimer = () => {
+      if (idleTimer !== undefined) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(endSession, 15 * 60 * 1000);
+    };
+    const endWhenHidden = () => { if (document.visibilityState === 'hidden') endSession(); };
+    const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+    activityEvents.forEach(eventName => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
     window.addEventListener('pagehide', endSession);
-    return () => window.removeEventListener('pagehide', endSession);
+    document.addEventListener('visibilitychange', endWhenHidden);
+    resetIdleTimer();
+    return () => {
+      if (idleTimer !== undefined) window.clearTimeout(idleTimer);
+      activityEvents.forEach(eventName => window.removeEventListener(eventName, resetIdleTimer));
+      window.removeEventListener('pagehide', endSession);
+      document.removeEventListener('visibilitychange', endWhenHidden);
+    };
   }, [user]);
   const protect = (render: (actor: User) => ReactNode) => {
     if (!user) return <Navigate to="/login" replace/>;

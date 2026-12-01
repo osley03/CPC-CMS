@@ -27,7 +27,10 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
   color: #edf7f0;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 76px);
+  height: calc(100dvh - 76px);
+  min-height: calc(100dvh - 76px);
+  position: sticky;
+  top: 0;
   overflow: hidden;
   padding: 1.25rem .8rem;
   transition: opacity .2s ease, transform .28s ease;
@@ -50,7 +53,7 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .sidebar-scrim { display: none; }
 @media (max-width: 760px) {
   .module-layout,.module-layout.sidebar-closed { display: block; }
-  .module-sidebar { box-shadow: 14px 0 32px rgba(11,61,36,.28); left: 0; max-width: 19rem; position: fixed; top: 0; transform: translateX(-105%); width: 84vw; z-index: 20; }
+  .module-sidebar { box-shadow: 14px 0 32px rgba(11,61,36,.28); height: 100dvh; left: 0; max-width: 19rem; min-height: 100dvh; position: fixed; top: 0; transform: translateX(-105%); width: 84vw; z-index: 20; }
   .sidebar-open .module-sidebar { opacity: 1; pointer-events: auto; transform: translateX(0); }
   .sidebar-scrim { background: rgba(9,24,18,.46); border: 0; display: block; inset: 0; min-height: 0; padding: 0; position: fixed; z-index: 19; }
   .sidebar-closed .module-sidebar { transform: translateX(-105%); }
