@@ -34,7 +34,7 @@ class Filters(serializers.Serializer):
 class OperationsReport(APIView):
     def get(self, request):
         grants = request.user.grants.all()
-        nationwide = grants.filter(role=Role.EXECUTIVE).exists()
+        nationwide = grants.filter(role__in=[Role.EXECUTIVE, Role.ADMIN]).exists()
         provinces = list(grants.filter(role__in=[Role.MANAGER, Role.SUPERVISOR]).exclude(
             province="",
         ).values_list("province", flat=True))

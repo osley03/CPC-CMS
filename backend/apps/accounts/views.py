@@ -163,8 +163,8 @@ def register(request):
 @require_POST
 @transaction.atomic
 def initialize_super_admin(request):
-    if Grant.objects.filter(role=Role.SUPER_ADMIN).count() >= 3:
-        return JsonResponse({"detail": "The maximum number of Super Administrator accounts has been created."}, status=404)
+    if Grant.objects.filter(role=Role.ADMIN).count() >= 3:
+        return JsonResponse({"detail": "The maximum number of Administrator accounts has been created."}, status=404)
     try:
         data = payload(request)
         email, password = email_address(data), password_value(data)
@@ -182,7 +182,7 @@ def initialize_super_admin(request):
         validate_password(password, User(username=email, email=email))
         secret = pyotp.random_base32()
         user = User.objects.create_user(username=email, email=email, password=password)
-        Grant.objects.create(user=user, role=Role.SUPER_ADMIN)
+        Grant.objects.create(user=user, role=Role.ADMIN)
         Verification.objects.create(user=user, email=email)
         TotpFactor.objects.create(user=user, encrypted_secret=cipher().encrypt(secret.encode("ascii")).decode("ascii"))
     except ValidationError as error:
@@ -190,7 +190,7 @@ def initialize_super_admin(request):
     except (ValueError, IntegrityError):
         return JsonResponse({"detail": "The administrator account could not be created."}, status=400)
     return JsonResponse({
-        "detail": "Super Administrator created. Add the setup key to your authenticator before signing in.",
+        "detail": "Administrator created. Add the setup key to your authenticator before signing in.",
         "totp_secret": secret,
     }, status=201)
 

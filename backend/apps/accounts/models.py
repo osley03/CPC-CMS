@@ -16,8 +16,9 @@ class Role(models.TextChoices):
     SUPPLIER = "supplier", "Supplier Representative"
     STAKEHOLDER = "stakeholder", "External Stakeholder"
     AUDITOR = "auditor", "Auditor"
-    ADMIN = "administrator", "System Administrator"
-    SUPER_ADMIN = "super_admin", "Super Administrator"
+    ADMIN = "administrator", "Administrator"
+    # Legacy grants are retained only so historic records can be migrated safely.
+    SUPER_ADMIN = "super_admin", "Legacy Super Administrator"
 
 
 class Province(models.TextChoices):

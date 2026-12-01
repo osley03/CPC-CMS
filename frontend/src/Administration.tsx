@@ -13,34 +13,22 @@ const provinces = {
   midlands: 'Midlands', 'mash-central': 'Mashonaland Central', 'mash-east': 'Mashonaland East',
   'mash-west': 'Mashonaland West', 'mat-north': 'Matabeleland North', 'mat-south': 'Matabeleland South',
 };
-const assignableRoles = [
-  ['consumer', 'Consumer'], ['intake', 'Customer Service Officer'], ['officer', 'Complaints Officer'],
-  ['investigator', 'Investigation Officer'], ['mediator', 'Mediation Officer'], ['supervisor', 'Complaints Supervisor'],
-  ['manager', 'Provincial Manager'], ['legal', 'Legal Officer'], ['compliance', 'Compliance Officer'],
-  ['executive', 'Executive Management'], ['supplier', 'Supplier Representative'],
-  ['stakeholder', 'External Stakeholder'], ['auditor', 'Auditor'], ['administrator', 'System Administrator'],
-] as const;
-const provincialRoles = new Set(['intake', 'officer', 'investigator', 'mediator', 'supervisor', 'manager', 'legal', 'compliance']);
+const assignableRoles = [['consumer', 'Consumer'], ['administrator', 'Administrator']] as const;
 
 function AccountAccess({ account, save, busy }: {account: Account; save: (endpoint: string, values: Record<string, unknown>, method: 'POST' | 'PATCH') => Promise<boolean>; busy: boolean}) {
-  const current = account.roles.find(item => item.role !== 'consumer') ?? account.roles[0];
-  const [role, setRole] = useState(current?.role ?? 'intake');
-  const [province, setProvince] = useState(current?.province ?? '');
-  const requiresProvince = provincialRoles.has(role);
+  const current = account.roles[0];
+  const [role, setRole] = useState(current?.role === 'administrator' ? 'administrator' : 'consumer');
   return <details>
     <summary>Assign workspace role</summary>
     <form onSubmit={async event => {
       event.preventDefault();
-      await save('settings/accounts/' + account.id + '/access/', {role, province: requiresProvince ? province : ''}, 'POST');
+      await save('settings/accounts/' + account.id + '/access/', {role}, 'POST');
     }}>
       <label>Role <select value={role} onChange={event => setRole(event.target.value)}>
         {assignableRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      {requiresProvince && <label>Province <select value={province} onChange={event => setProvince(event.target.value)} required><option value="">Choose a province</option>
-        {Object.entries(provinces).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>}
-      <p className="hint">Saving replaces this account’s current workspace role. The user must sign out and sign in again.</p>
-      <button disabled={busy}>Save role access</button>
+      <p className="hint">Saving replaces this account’s current access. Administrator accounts are limited to three and must complete protected administrator setup.</p>
+      <button disabled={busy}>Save account access</button>
     </form>
   </details>;
 }
@@ -131,10 +119,9 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
 }
 
 export function Administration({user}: {user: User}) {
-  const isAdmin = user.roles.some(role => ['administrator', 'super_admin'].includes(role));
+  const isAdmin = user.roles.includes('administrator');
   const allowed = (Object.keys(sections) as Section[]).filter(section => {
-    if (section === 'accounts') return user.roles.includes('super_admin');
-    if (section === 'audit') return user.roles.some(role => ['auditor', 'super_admin'].includes(role));
+    if (section === 'accounts' || section === 'audit') return isAdmin;
     return isAdmin;
   });
   const [section, setSection] = useState<Section | undefined>(allowed[0]);

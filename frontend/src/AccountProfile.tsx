@@ -36,7 +36,7 @@ export function AccountProfile({username}: {username: string}) {
     finally {setBusy(false);}
   }
   return <section className="panel narrow">
-    <h1>Consumer profile</h1>
+    <h1>My account</h1>
     {profile.isPending && <p role="status">Loading profile…</p>}
     {(error || profile.error) && <p role="alert" className="error">{error || profile.error?.message}</p>}
     {saved && <p role="status">Profile saved.</p>}

@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.accounts.models import Grant, Province, Role
+from apps.accounts.models import Grant, Role
 from apps.education.api import ContentManager
 from .models import AdministrativeEvent, Category, Department, District, RegionalOffice
 
@@ -99,7 +99,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 class SuperAdministrator(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.grants.filter(role=Role.SUPER_ADMIN).exists()
+        return request.user.is_authenticated and request.user.grants.filter(role=Role.ADMIN).exists()
 
 
 class AccountChange(serializers.Serializer):
@@ -108,20 +108,7 @@ class AccountChange(serializers.Serializer):
 
 
 class AccountAccess(serializers.Serializer):
-    role = serializers.ChoiceField(choices=[choice for choice in Role.choices if choice[0] != Role.SUPER_ADMIN])
-    province = serializers.ChoiceField(choices=Province.choices, required=False, allow_blank=True)
-
-    PROVINCIAL_ROLES = {
-        Role.INTAKE, Role.OFFICER, Role.INVESTIGATOR, Role.MEDIATOR,
-        Role.SUPERVISOR, Role.MANAGER, Role.LEGAL, Role.COMPLIANCE,
-    }
-
-    def validate(self, attrs):
-        if attrs["role"] in self.PROVINCIAL_ROLES and not attrs.get("province"):
-            raise serializers.ValidationError({"province": "Choose the province this staff member serves."})
-        if attrs["role"] not in self.PROVINCIAL_ROLES:
-            attrs["province"] = ""
-        return attrs
+    role = serializers.ChoiceField(choices=[(Role.CONSUMER, "Consumer"), (Role.ADMIN, "Administrator")])
 
 
 class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
@@ -137,8 +124,8 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
         data.is_valid(raise_exception=True)
         with transaction.atomic():
             user = get_object_or_404(User.objects.select_for_update(), pk=self.get_object().pk)
-            if user == request.user or user.grants.filter(role=Role.SUPER_ADMIN).exists():
-                raise ValidationError("Privileged accounts require offline administrative review.")
+            if user == request.user or user.grants.filter(role=Role.ADMIN).exists():
+                raise ValidationError("Administrator accounts require the protected setup process.")
             active = data.validated_data["active"]
             if user.is_active != active:
                 user.is_active = active
@@ -156,22 +143,24 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
         data.is_valid(raise_exception=True)
         with transaction.atomic():
             user = get_object_or_404(User.objects.select_for_update(), pk=self.get_object().pk)
-            if user == request.user or user.grants.filter(role=Role.SUPER_ADMIN).exists():
-                raise ValidationError("Super Administrator access requires the protected setup process.")
+            if user == request.user or user.grants.filter(role=Role.ADMIN).exists():
+                raise ValidationError("Administrator access requires the protected setup process.")
             Grant.objects.filter(user=user).delete()
-            Grant.objects.create(user=user, role=data.validated_data["role"], province=data.validated_data["province"])
+            if data.validated_data["role"] == Role.ADMIN and Grant.objects.filter(role=Role.ADMIN).count() >= 3:
+                raise ValidationError("The maximum number of Administrator accounts has been created.")
+            Grant.objects.create(user=user, role=data.validated_data["role"])
             AdministrativeEvent.objects.create(
                 actor=request.user,
                 target=f"user:{user.pk}",
                 action="assign_access",
-                changes={"role": data.validated_data["role"], "province": data.validated_data["province"]},
+                changes={"role": data.validated_data["role"]},
             )
         return Response(UserSerializer(user).data)
 
 
 class Auditor(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.grants.filter(role__in=[Role.AUDITOR, Role.SUPER_ADMIN]).exists()
+        return request.user.is_authenticated and request.user.grants.filter(role=Role.ADMIN).exists()
 
 
 class AuditSerializer(serializers.ModelSerializer):

@@ -289,15 +289,17 @@ function App() {
         {available.map(item => <NavLink key={item.path} to={item.path} end onClick={closeSidebarOnPhone}>{item.label}</NavLink>)}
       </nav>
       <div className="sidebar-footer">
-        {user.roles.includes('consumer') && <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/>My profile</Link>}
+        <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/>My account</Link>
         <button type="button" onClick={signOut}><LogOut size={17}/>Sign out</button>
       </div>
     </aside>}
     <main id="main">
       <Failure error={signOutError}/>
+      {showWorkspace && current !== '/dashboard' && <Link className="back-dashboard" to="/dashboard">Back to dashboard</Link>}
       {session.isPending ? <p role="status">Loading workspace…</p> : session.isError ? <Failure error={session.error}/> :
       <Routes>
         <Route path="/" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Landing user={null}/>}/>
+        <Route path="/dashboard" element={protect(actor => <Dashboard user={actor}/>)}/>
         <Route path="/login" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="login"/>}/>
         <Route path="/register" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="register" registration/>}/>
         <Route path="/verify" element={<AccountRecovery key="verify" mode="verify"/>}/>
@@ -317,9 +319,9 @@ function App() {
         <Route path="/administration" element={protect(actor => <Administration key={actor.username} user={actor}/>)}/>
         <Route path="/recall-alerts" element={<Recalls key="public"/>}/>
         <Route path="/recalls" element={protect(actor => <Recalls key={actor.username} user={actor}/>)}/>
-        <Route path="/profile" element={protect(actor => actor.roles.includes("consumer") ? <AccountProfile username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
-        <Route path="/assisted-intake" element={protect(actor => actor.roles.includes("intake") ? <AssistedIntake/> : <Navigate to="/complaints" replace/>)}/>
-        <Route path="/legal-templates" element={protect(actor => actor.roles.includes("super_admin") ? <NoticeTemplates username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
+        <Route path="/profile" element={protect(actor => <AccountProfile username={actor.username}/>)}/>
+        <Route path="/assisted-intake" element={protect(actor => actor.roles.includes("administrator") ? <AssistedIntake/> : <Navigate to="/dashboard" replace/>)}/>
+        <Route path="/legal-templates" element={protect(actor => actor.roles.includes("administrator") ? <NoticeTemplates username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
         <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>

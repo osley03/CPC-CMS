@@ -51,6 +51,8 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .workspace-toggle { background: #eef5f0; color: var(--dark); min-height: 40px; padding: .45rem .65rem; }
 .workspace-toggle span { font-size: .9rem; }
 .sidebar-scrim { display: none; }
+.back-dashboard { color: var(--navy); display: inline-flex; font-weight: 700; margin: 1.2rem 0 0; text-decoration: none; }
+.back-dashboard:hover { color: var(--green); text-decoration: underline; }
 @media (max-width: 760px) {
   .module-layout,.module-layout.sidebar-closed { display: block; }
   .module-sidebar { box-shadow: 14px 0 32px rgba(11,61,36,.28); height: 100dvh; left: 0; max-width: 19rem; min-height: 100dvh; position: fixed; top: 0; transform: translateX(-105%); width: 84vw; z-index: 20; }

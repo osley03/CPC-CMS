@@ -3,7 +3,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import ConsumerProfile, Province, Role
+from .models import ConsumerProfile, Province
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -26,9 +26,6 @@ class ProfileView(APIView):
 
     @transaction.atomic
     def post(self, request):
-        if not request.user.grants.filter(role=Role.CONSUMER).exists():
-            from rest_framework.exceptions import PermissionDenied
-            raise PermissionDenied()
         data = ProfileSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         profile, _ = ConsumerProfile.objects.update_or_create(user=request.user, defaults=data.validated_data)

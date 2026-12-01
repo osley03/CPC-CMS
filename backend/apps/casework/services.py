@@ -23,6 +23,8 @@ STAFF_ACTIONS = {
 
 
 def case_roles(user, complaint):
+    if user.grants.filter(role=Role.ADMIN).exists():
+        return set(STAFF_ACTIONS.keys())
     roles = set(user.grants.filter(province=complaint.province).values_list("role", flat=True)) & STAFF_ACTIONS.keys()
     specialist_roles = {Role.INVESTIGATOR, Role.MEDIATOR, Role.LEGAL}
     assigned = set(complaint.specialists.filter(user=user).values_list("role", flat=True))

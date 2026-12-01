@@ -22,6 +22,8 @@ TRANSITIONS = {
 
 def visible_to(user):
     grants = user.grants.all()
+    if grants.filter(role=Role.ADMIN).exists():
+        return Complaint.objects.all()
     provincial = grants.filter(role__in=[Role.INTAKE, Role.SUPERVISOR, Role.COMPLIANCE, Role.MANAGER]).values("province")
     officer = grants.filter(role=Role.OFFICER).values("province")
     scope = Q(province__in=provincial) | Q(officer=user, province__in=officer)
@@ -36,6 +38,8 @@ def visible_to(user):
 
 def allowed_actions(user, complaint):
     roles = set(user.grants.filter(province=complaint.province).values_list("role", flat=True))
+    if user.grants.filter(role=Role.ADMIN).exists():
+        return list(TRANSITIONS.get(complaint.status, {}))
     if complaint.officer_id != user.pk:
         roles.discard(Role.OFFICER)
     return [target for target, role in TRANSITIONS.get(complaint.status, {}).items() if role in roles]

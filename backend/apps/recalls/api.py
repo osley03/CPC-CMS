@@ -54,7 +54,7 @@ class Recalls(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.RetrieveMod
         if not self.request.user.is_authenticated:
             return Recall.objects.none()
         grants = self.request.user.grants.all()
-        if grants.filter(role=Role.EXECUTIVE).exists():
+        if grants.filter(role__in=[Role.EXECUTIVE, Role.ADMIN]).exists():
             return Recall.objects.all()
         scope = grants.filter(role__in=[Role.COMPLIANCE, Role.MANAGER]).values("province")
         return Recall.objects.filter(province__in=scope)
@@ -80,11 +80,11 @@ class Recalls(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.RetrieveMod
             recall = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
             grants = request.user.grants.all()
             if operation == "publish":
-                permitted = grants.filter(role=Role.EXECUTIVE).exists()
+                permitted = grants.filter(role__in=[Role.EXECUTIVE, Role.ADMIN]).exists()
             elif operation == "progress":
                 permitted = grants.filter(role=Role.COMPLIANCE, province=recall.province).exists()
             else:
-                permitted = grants.filter(role=Role.MANAGER, province=recall.province).exists()
+                permitted = grants.filter(role__in=[Role.MANAGER, Role.ADMIN]).exists()
             if not permitted or (operation in {"approve", "publish"} and recall.proposer_id == request.user.pk):
                 raise PermissionDenied()
             prior, target = {
