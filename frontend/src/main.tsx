@@ -1,8 +1,8 @@
 import { workspaceModules, workspaceHome, workspaceTitle, workspacePath } from "./workspaces";
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, NavLink } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, useNavigate, NavLink } from 'react-router-dom';
 import { ArrowUpRight, ClipboardList, Eye, EyeOff, FileText, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Scale, Search, ShieldCheck, UserRound, X } from 'lucide-react';
 
 import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
@@ -24,6 +24,7 @@ import { Recalls } from './Recalls';
 import { AccountProfile, AssistedIntake } from './AccountProfile';
 import { Advisory } from './Advisory';
 import { InitialAdmin } from './InitialAdmin';
+import { AdministratorAccess } from './AdministratorAccess';
 import { CaseLegal, NoticeTemplates } from './Legal';
 import { Mediation } from './Mediation';
 
@@ -224,6 +225,7 @@ function ComplaintDetail({ user }: { user: User }) {
 
 function App() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState<unknown>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
@@ -233,6 +235,17 @@ function App() {
     if (window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
   };
   const current = workspacePath(pathname);
+  const showWorkspace = Boolean(user && available.some(item => item.path === current));
+  useEffect(() => {
+    if (!user) return;
+    const endSession = () => {
+      const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? '';
+      fetch('/api/v1/logout/', { method: 'POST', credentials: 'same-origin', keepalive: true,
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrf)}, body: '{}' }).catch(() => undefined);
+    };
+    window.addEventListener('pagehide', endSession);
+    return () => window.removeEventListener('pagehide', endSession);
+  }, [user]);
   const protect = (render: (actor: User) => ReactNode) => {
     if (!user) return <Navigate to="/login" replace/>;
     if (!available.some(item => item.path === current)) {
@@ -249,12 +262,12 @@ function App() {
   }
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header><Link className="brand" to="/"><span><Scale size={23}/></span><span>ICPCMS<small>Consumer complaints</small></span></Link>
-      <nav aria-label="Main navigation"><Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? <button className="workspace-toggle" type="button" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Close workspace menu' : 'Open workspace menu'} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar">{sidebarOpen ? <PanelLeftClose size={19}/> : <Menu size={19}/>}<span>Workspace</span></button> : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
+    <header><Link className="brand" to="/" onDoubleClick={event => { event.preventDefault(); navigate('/administrator-access'); }} title="ICPCMS"><span><Scale size={23}/></span><span>ICPCMS<small>Consumer complaints</small></span></Link>
+      <nav aria-label="Main navigation"><Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? (showWorkspace ? <button className="workspace-toggle" type="button" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Close workspace menu' : 'Open workspace menu'} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar">{sidebarOpen ? <PanelLeftClose size={19}/> : <Menu size={19}/>}<span>Workspace</span></button> : <Link to={workspaceHome(user.roles)}>My workspace</Link>) : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
     </header>
-    {user && sidebarOpen && <button className="sidebar-scrim" type="button" aria-label="Close workspace menu" onClick={() => setSidebarOpen(false)}/>}
-    <div className={user ? `module-layout ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}` : undefined}>
-    {user && <aside className="module-sidebar" id="workspace-sidebar">
+    {showWorkspace && sidebarOpen && <button className="sidebar-scrim" type="button" aria-label="Close workspace menu" onClick={() => setSidebarOpen(false)}/>}
+    <div className={showWorkspace ? `module-layout ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}` : undefined}>
+    {showWorkspace && <aside className="module-sidebar" id="workspace-sidebar">
       <div className="sidebar-head"><div><span className="sidebar-kicker">Workspace</span><p>{workspaceTitle(user.roles)}</p></div><button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close workspace menu"><X size={19}/></button></div>
       <nav aria-label="Workspace modules">
         {available.map(item => <NavLink key={item.path} to={item.path} end onClick={closeSidebarOnPhone}>{item.label}</NavLink>)}
@@ -275,7 +288,8 @@ function App() {
         <Route path="/reset" element={<AccountRecovery key="reset" mode="reset"/>}/>
         <Route path="/recovery-email" element={<AccountRecovery key="recovery-email" mode="recovery-email"/>}/>
         <Route path="/verification-email" element={<AccountRecovery key="verification-email" mode="verification-email"/>}/>
-        <Route path="/setup-super-admin" element={<InitialAdmin/>}/>
+        <Route path="/setup-super-admin" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <InitialAdmin/>}/>
+        <Route path="/administrator-access" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <AdministratorAccess/>}/>
         <Route path="/resources" element={<Resources/>}/>
         <Route path="/resources/:language/:id" element={<ResourceArticle/>}/>
         <Route path="/escalations" element={protect(actor => <Escalations username={actor.username}/>)}/>

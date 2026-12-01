@@ -99,6 +99,8 @@ def register(request):
         email, password = email_address(data), password_value(data)
         if not isinstance(data.get("confirm_password"), str) or data["confirm_password"] != password:
             raise ValueError
+        if User.objects.filter(username=email).exists():
+            return JsonResponse({"detail": "An account already exists for this email address. Sign in or reset your password."}, status=400)
         if not contact_quota(request, "register", email, 4):
             return limit_response()
         validate_password(password, User(username=email, email=email))
