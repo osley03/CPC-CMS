@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.accounts.models import Role
+from apps.accounts.models import Grant, Province, Role
 from apps.education.api import ContentManager
 from .models import AdministrativeEvent, Category, Department, District, RegionalOffice
 
@@ -107,6 +107,23 @@ class AccountChange(serializers.Serializer):
     reason = serializers.CharField(max_length=400)
 
 
+class AccountAccess(serializers.Serializer):
+    role = serializers.ChoiceField(choices=[choice for choice in Role.choices if choice[0] != Role.SUPER_ADMIN])
+    province = serializers.ChoiceField(choices=Province.choices, required=False, allow_blank=True)
+
+    PROVINCIAL_ROLES = {
+        Role.INTAKE, Role.OFFICER, Role.INVESTIGATOR, Role.MEDIATOR,
+        Role.SUPERVISOR, Role.MANAGER, Role.LEGAL, Role.COMPLIANCE,
+    }
+
+    def validate(self, attrs):
+        if attrs["role"] in self.PROVINCIAL_ROLES and not attrs.get("province"):
+            raise serializers.ValidationError({"province": "Choose the province this staff member serves."})
+        if attrs["role"] not in self.PROVINCIAL_ROLES:
+            attrs["province"] = ""
+        return attrs
+
+
 class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
     queryset = User.objects.all().prefetch_related("grants").order_by("username")
     serializer_class = UserSerializer
@@ -131,6 +148,24 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
                 user.save(update_fields=["password", "is_active"])
                 AdministrativeEvent.objects.create(actor=request.user, target=f"user:{user.pk}",
                     action="activate" if active else "suspend", changes={"reason": data.validated_data["reason"]})
+        return Response(UserSerializer(user).data)
+
+    @action(detail=True, methods=["post"])
+    def access(self, request, pk=None):
+        data = AccountAccess(data=request.data)
+        data.is_valid(raise_exception=True)
+        with transaction.atomic():
+            user = get_object_or_404(User.objects.select_for_update(), pk=self.get_object().pk)
+            if user == request.user or user.grants.filter(role=Role.SUPER_ADMIN).exists():
+                raise ValidationError("Super Administrator access requires the protected setup process.")
+            Grant.objects.filter(user=user).delete()
+            Grant.objects.create(user=user, role=data.validated_data["role"], province=data.validated_data["province"])
+            AdministrativeEvent.objects.create(
+                actor=request.user,
+                target=f"user:{user.pk}",
+                action="assign_access",
+                changes={"role": data.validated_data["role"], "province": data.validated_data["province"]},
+            )
         return Response(UserSerializer(user).data)
 
 

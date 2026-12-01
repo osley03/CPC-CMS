@@ -115,8 +115,9 @@ def sign_in(request):
     if not verified(user):
         return JsonResponse({"detail": "Verify your email address before signing in."}, status=403)
     requires_mfa = user.grants.exclude(role=Role.CONSUMER).exists()
+    has_mfa_factor = TotpFactor.objects.filter(user=user).exists()
     completed_mfa = False
-    if requires_mfa and not trusted_device(request, user):
+    if requires_mfa and has_mfa_factor and not trusted_device(request, user):
         demo = settings.DEBUG and email in {f"{role.value}@demo.example" for role in Role}
         if not demo or TotpFactor.objects.filter(user=user).exists():
             code = data.get("otp")
@@ -127,7 +128,7 @@ def sign_in(request):
             completed_mfa = True
     login(request, user)
     response = JsonResponse({"user": identity(user)})
-    if requires_mfa and completed_mfa:
+    if has_mfa_factor and completed_mfa:
         remember_device(response, user)
     return response
 

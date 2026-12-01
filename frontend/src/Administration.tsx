@@ -13,6 +13,37 @@ const provinces = {
   midlands: 'Midlands', 'mash-central': 'Mashonaland Central', 'mash-east': 'Mashonaland East',
   'mash-west': 'Mashonaland West', 'mat-north': 'Matabeleland North', 'mat-south': 'Matabeleland South',
 };
+const assignableRoles = [
+  ['consumer', 'Consumer'], ['intake', 'Customer Service Officer'], ['officer', 'Complaints Officer'],
+  ['investigator', 'Investigation Officer'], ['mediator', 'Mediation Officer'], ['supervisor', 'Complaints Supervisor'],
+  ['manager', 'Provincial Manager'], ['legal', 'Legal Officer'], ['compliance', 'Compliance Officer'],
+  ['executive', 'Executive Management'], ['supplier', 'Supplier Representative'],
+  ['stakeholder', 'External Stakeholder'], ['auditor', 'Auditor'], ['administrator', 'System Administrator'],
+] as const;
+const provincialRoles = new Set(['intake', 'officer', 'investigator', 'mediator', 'supervisor', 'manager', 'legal', 'compliance']);
+
+function AccountAccess({ account, save, busy }: {account: Account; save: (endpoint: string, values: Record<string, unknown>, method: 'POST' | 'PATCH') => Promise<boolean>; busy: boolean}) {
+  const current = account.roles.find(item => item.role !== 'consumer') ?? account.roles[0];
+  const [role, setRole] = useState(current?.role ?? 'intake');
+  const [province, setProvince] = useState(current?.province ?? '');
+  const requiresProvince = provincialRoles.has(role);
+  return <details>
+    <summary>Assign workspace role</summary>
+    <form onSubmit={async event => {
+      event.preventDefault();
+      await save('settings/accounts/' + account.id + '/access/', {role, province: requiresProvince ? province : ''}, 'POST');
+    }}>
+      <label>Role <select value={role} onChange={event => setRole(event.target.value)}>
+        {assignableRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      {requiresProvince && <label>Province <select value={province} onChange={event => setProvince(event.target.value)} required><option value="">Choose a province</option>
+        {Object.entries(provinces).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>}
+      <p className="hint">Saving replaces this account’s current workspace role. The user must sign out and sign in again.</p>
+      <button disabled={busy}>Save role access</button>
+    </form>
+  </details>;
+}
 
 function SettingsPanel({user, section}: {user: User; section: Section}) {
   const [page, setPage] = useState(1);
@@ -46,6 +77,9 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
         {'name' in row && <><strong>{row.name}</strong><p>{row.active ? 'Active' : 'Inactive'}{row.province && ' · ' + row.province}</p>
           <button type="button" onClick={() => setEditing(row)}>Edit {row.name}</button></>}
         {'username' in row && <><strong>{row.username}</strong><p>{row.is_active ? 'Active' : 'Suspended'} · {row.roles.map(item => [item.role, item.province].filter(Boolean).join(' / ')).join(', ')}</p>
+          {row.username !== user.username && !row.roles.some(item => item.role === 'super_admin') && (
+            <AccountAccess account={row} save={save} busy={busy}/>
+          )}
           {row.username !== user.username && !row.roles.some(item => item.role === 'super_admin') && <details><summary>{row.is_active ? 'Suspend account' : 'Reactivate account'}</summary>
             <form onSubmit={async event => {
               event.preventDefault();
