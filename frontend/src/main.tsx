@@ -300,7 +300,7 @@ function App() {
       <Failure error={signOutError}/>
       {session.isPending ? <p role="status">Loading workspace…</p> : session.isError ? <Failure error={session.error}/> :
       <Routes>
-        <Route path="/" element={<Landing user={user}/>}/>
+        <Route path="/" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Landing user={null}/>}/>
         <Route path="/login" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="login"/>}/>
         <Route path="/register" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="register" registration/>}/>
         <Route path="/verify" element={<AccountRecovery key="verify" mode="verify"/>}/>
