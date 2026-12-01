@@ -252,17 +252,14 @@ function App() {
       if (idleTimer !== undefined) window.clearTimeout(idleTimer);
       idleTimer = window.setTimeout(endSession, 15 * 60 * 1000);
     };
-    const endWhenHidden = () => { if (document.visibilityState === 'hidden') endSession(); };
     const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
     activityEvents.forEach(eventName => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
-    window.addEventListener('pagehide', endSession);
-    document.addEventListener('visibilitychange', endWhenHidden);
+    window.addEventListener('blur', endSession);
     resetIdleTimer();
     return () => {
       if (idleTimer !== undefined) window.clearTimeout(idleTimer);
       activityEvents.forEach(eventName => window.removeEventListener(eventName, resetIdleTimer));
-      window.removeEventListener('pagehide', endSession);
-      document.removeEventListener('visibilitychange', endWhenHidden);
+      window.removeEventListener('blur', endSession);
     };
   }, [user]);
   const protect = (render: (actor: User) => ReactNode) => {
