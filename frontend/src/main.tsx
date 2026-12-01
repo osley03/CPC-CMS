@@ -112,7 +112,7 @@ function Account({ registration = false }: { registration?: boolean }) {
       <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
       <label>Password <span className="password-input"><input type={showPassword ? 'text' : 'password'} name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 8 : undefined} maxLength={256} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>{registration && <small>Use 8+ characters with uppercase, lowercase, number and symbol.</small>}</label>
       {registration && <label>Confirm password <input type={showPassword ? 'text' : 'password'} name="confirm_password" autoComplete="new-password" minLength={8} maxLength={256} required/></label>}
-      {needsMfa && <label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label>}
+      {needsMfa && <><p className="hint">Enter the current code from your authenticator. This browser will be trusted for 30 days after you sign in.</p><label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label></>}
       <Failure error={error}/>
       <button disabled={busy || Boolean(notice)}>{registration ? 'Create account' : 'Sign in'}</button>
       <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>

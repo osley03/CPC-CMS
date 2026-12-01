@@ -48,7 +48,7 @@ class SessionTests(TestCase):
         self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
         self.assertEqual(self.post("login", {**self.credentials, "password": reset["password"]}).status_code, 200)
 
-    def test_staff_factor_is_required_and_code_cannot_be_replayed(self):
+    def test_staff_factor_is_required_once_per_trusted_device(self):
         import pyotp
         from cryptography.fernet import Fernet
         from django.contrib.auth import get_user_model
@@ -66,6 +66,8 @@ class SessionTests(TestCase):
             self.assertEqual(result.json(), {"mfa_required": True})
             self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
             proof = {**self.credentials, "otp": pyotp.TOTP(secret).now()}
-            self.assertEqual(self.post("login", proof).status_code, 200)
+            result = self.post("login", proof)
+            self.assertEqual(result.status_code, 200)
+            self.assertIn("icpcms_trusted_device", result.cookies)
             self.post("logout", {})
-            self.assertEqual(self.post("login", proof).status_code, 403)
+            self.assertEqual(self.post("login", self.credentials).status_code, 200)

@@ -8,6 +8,8 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
+from django.core import signing
+from django.core.signing import BadSignature
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
@@ -19,6 +21,8 @@ from .models import Grant, Role, TotpFactor, Verification
 from .security import cipher, quota_allows, verify_totp
 
 User = get_user_model()
+TRUSTED_DEVICE_COOKIE = "icpcms_trusted_device"
+TRUSTED_DEVICE_AGE = 30 * 24 * 60 * 60
 
 
 def identity(user):
@@ -74,6 +78,28 @@ def limit_response():
     return JsonResponse({"detail": "Too many attempts. Please try again later."}, status=429)
 
 
+def trusted_device(request, user):
+    token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE)
+    if not token:
+        return False
+    try:
+        value = signing.loads(token, salt="accounts.trusted-device", max_age=TRUSTED_DEVICE_AGE)
+    except BadSignature:
+        return False
+    return isinstance(value, str) and compare_digest(value, f"{user.pk}:{user.password}")
+
+
+def remember_device(response, user):
+    response.set_cookie(
+        TRUSTED_DEVICE_COOKIE,
+        signing.dumps(f"{user.pk}:{user.password}", salt="accounts.trusted-device"),
+        max_age=TRUSTED_DEVICE_AGE,
+        secure=not settings.DEBUG,
+        httponly=True,
+        samesite="Lax",
+    )
+
+
 @require_POST
 def sign_in(request):
     try:
@@ -88,7 +114,9 @@ def sign_in(request):
         return JsonResponse({"detail": "Incorrect email or password."}, status=403)
     if not verified(user):
         return JsonResponse({"detail": "Verify your email address before signing in."}, status=403)
-    if user.grants.exclude(role=Role.CONSUMER).exists():
+    requires_mfa = user.grants.exclude(role=Role.CONSUMER).exists()
+    completed_mfa = False
+    if requires_mfa and not trusted_device(request, user):
         demo = settings.DEBUG and email in {f"{role.value}@demo.example" for role in Role}
         if not demo or TotpFactor.objects.filter(user=user).exists():
             code = data.get("otp")
@@ -96,8 +124,12 @@ def sign_in(request):
                 return JsonResponse({"mfa_required": True})
             if not verify_totp(user, code):
                 return JsonResponse({"detail": "The authenticator code is invalid or expired."}, status=403)
+            completed_mfa = True
     login(request, user)
-    return JsonResponse({"user": identity(user)})
+    response = JsonResponse({"user": identity(user)})
+    if requires_mfa and completed_mfa:
+        remember_device(response, user)
+    return response
 
 
 @require_POST
