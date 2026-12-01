@@ -286,7 +286,7 @@ function App() {
     </header>
     {showWorkspace && sidebarOpen && <button className="sidebar-scrim" type="button" aria-label="Close workspace menu" onClick={() => setSidebarOpen(false)}/>}
     <div className={showWorkspace ? `module-layout ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}` : undefined}>
-    {showWorkspace && <aside className="module-sidebar" id="workspace-sidebar">
+    {showWorkspace && user && <aside className="module-sidebar" id="workspace-sidebar">
       <div className="sidebar-head"><div><span className="sidebar-kicker">Workspace</span><p>{workspaceTitle(user.roles)}</p></div><button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close workspace menu"><X size={19}/></button></div>
       <nav aria-label="Workspace modules">
         {available.map(item => <NavLink key={item.path} to={item.path} end onClick={closeSidebarOnPhone}>{item.label}</NavLink>)}
