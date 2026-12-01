@@ -117,7 +117,7 @@ function Account({ registration = false }: { registration?: boolean }) {
       <button disabled={busy || Boolean(notice)}>{registration ? 'Create account' : 'Sign in'}</button>
       <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>
       {!registration && <Link to="/recovery-email">Forgot your password?</Link>}
-      <Link to="/verification-email">Resend confirmation email</Link>
+      <Link to="/verification-email">Resend code</Link>
     </form>
   </section>;
 }
