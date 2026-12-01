@@ -227,7 +227,7 @@ function App() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState<unknown>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
   const user = session.data?.user ?? null;
   const available = user ? workspaceModules(user.roles) : [];
@@ -282,7 +282,7 @@ function App() {
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header><Link className="brand" to="/" onDoubleClick={event => { event.preventDefault(); navigate('/administrator-access'); }} title="ICPCMS"><span><Scale size={23}/></span><span>ICPCMS<small>Consumer complaints</small></span></Link>
-      <nav aria-label="Main navigation"><Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? (showWorkspace ? <button className="workspace-toggle" type="button" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Close workspace menu' : 'Open workspace menu'} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar">{sidebarOpen ? <PanelLeftClose size={19}/> : <Menu size={19}/>}<span>Workspace</span></button> : <Link to={workspaceHome(user.roles)}>My workspace</Link>) : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
+      <nav aria-label="Main navigation">{user && showWorkspace && <button className="workspace-toggle" type="button" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Close workspace menu' : 'Open workspace menu'} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar">{sidebarOpen ? <PanelLeftClose size={19}/> : <Menu size={19}/>}<span>Workspace</span></button>}<Link to="/resources">Resources</Link><Link to="/recall-alerts">Recall alerts</Link>{user ? (!showWorkspace && <Link to={workspaceHome(user.roles)}>My workspace</Link>) : <><Link to="/login">Sign in</Link><Link className="button" to="/register">Create account</Link></>}</nav>
     </header>
     {showWorkspace && sidebarOpen && <button className="sidebar-scrim" type="button" aria-label="Close workspace menu" onClick={() => setSidebarOpen(false)}/>}
     <div className={showWorkspace ? `module-layout ${sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}` : undefined}>
