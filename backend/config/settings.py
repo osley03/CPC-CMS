@@ -52,7 +52,9 @@ if os.getenv("POSTGRES_HOST"):
         "USER": os.environ["POSTGRES_USER"],
         "PASSWORD": os.environ["POSTGRES_PASSWORD"],
         **({"OPTIONS": {"sslmode": os.environ["POSTGRES_SSLMODE"]}} if os.getenv("POSTGRES_SSLMODE") else {}),
-        "CONN_MAX_AGE": 60,
+        # Vercel functions are short-lived; do not retain Supabase pooler connections
+        # between requests, especially during frequent browser refreshes.
+        "CONN_MAX_AGE": 0,
         "CONN_HEALTH_CHECKS": True,
     }}
 elif DEBUG:
