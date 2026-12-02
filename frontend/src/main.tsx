@@ -132,11 +132,19 @@ function Account({ registration = false, administrator = false }: { registration
   </section>;
 }
 
+type DashboardAnalytics = {start: string; end: string; by_status: {status: string; count: number}[]; by_province: {province: string; count: number}[]; daily: {day: string; count: number}[]};
+
+function DataBars({title, items}: {title: string; items: {label: string; count: number}[]}) {
+  const maximum = Math.max(1, ...items.map(item => item.count));
+  return <section className="panel chart-panel"><h2>{title}</h2>{items.length ? <ul className="data-bars">{items.map(item => <li key={item.label}><span>{item.label}</span><span className="bar-track"><i style={{width: `${(item.count / maximum) * 100}%`}}/></span><strong>{item.count}</strong></li>)}</ul> : <p>No complaints in this period.</p>}</section>;
+}
+
 function Dashboard({ user }: { user: User }) {
   const isAdministrator = user.roles.includes('administrator');
   const today = new Intl.DateTimeFormat('en-ZW', { dateStyle: 'full', timeZone: 'Africa/Harare' }).format(new Date());
   const name = user.username.split('@')[0].replace(/[._-]+/g, ' ');
   const [page, setPage] = useState(1);
+  const [analyticsFilters, setAnalyticsFilters] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('search') ?? '';
   const reference = searchParams.get('reference') ?? '';
@@ -145,6 +153,7 @@ function Dashboard({ user }: { user: User }) {
   const params = new URLSearchParams({ page: String(page), search, status, reference, ordering });
   const list = useQuery({ queryKey: ['complaints', user.username, params.toString()], queryFn: () => api<ComplaintPage>('complaints/?' + params) });
   const metrics = useQuery({ queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/') });
+  const analytics = useQuery({queryKey: ['complaint-dashboard', user.username, analyticsFilters], queryFn: () => api<DashboardAnalytics>('complaints/dashboard/?' + analyticsFilters)});
   const priorityQueue = isAdministrator ? 'tasks' : 'messages';
   const queue = useQuery({queryKey: ['dashboard-queue', user.username, priorityQueue], queryFn: () => api<{results: {id: number; reference: string; subject: string; kind: string}[]}>('queues/' + priorityQueue + '/')});
   return <section>
@@ -158,6 +167,12 @@ function Dashboard({ user }: { user: User }) {
     {queue.data && <section className="panel"><div className="section-head"><div><h2>{isAdministrator ? 'Priority work' : 'Action required'}</h2><p>{isAdministrator ? 'Tasks, requests, reviews and reopening actions requiring attention.' : 'Recent messages and information requests connected to your complaints.'}</p></div><Link to={isAdministrator ? '/tasks' : '/messages'}>View all</Link></div>
       {queue.data.results.length ? <ul className="case-entries">{queue.data.results.slice(0, 5).map(item => <li key={item.id}><span className="status">{item.kind.replaceAll('_', ' ')}</span><Link to={'/complaints/' + item.reference}>{item.subject}</Link></li>)}</ul> : <p>No outstanding items.</p>}
     </section>}
+    <section className="analytics-section"><div className="section-head"><div><h2>Complaint trends</h2><p>Charts use complaint records within the selected reporting period.</p></div></div>
+      <form className="filters" onSubmit={event => { event.preventDefault(); const values = new FormData(event.currentTarget); const parameters = new URLSearchParams(); for (const [key, value] of values) if (value) parameters.set(key, String(value)); setAnalyticsFilters(parameters.toString()); }}>
+        <label>From <input type="date" name="start"/></label><label>Through <input type="date" name="end"/></label><button>Apply date range</button>
+      </form>
+      {analytics.isPending && <p role="status">Loading complaint trends…</p>}{analytics.error && <Failure error={analytics.error}/>} {analytics.data && <><p className="hint">{analytics.data.start} to {analytics.data.end}</p><div className="chart-grid"><DataBars title="Complaints by status" items={analytics.data.by_status.map(item => ({label: statuses[item.status] ?? item.status, count: item.count}))}/><DataBars title="Complaints by province" items={analytics.data.by_province.map(item => ({label: provinces[item.province] ?? item.province, count: item.count}))}/></div></>}
+    </section>
     <div className="panel">
       <form className="filters" onSubmit={event => {
         event.preventDefault();

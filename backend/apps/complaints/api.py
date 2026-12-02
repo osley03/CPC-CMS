@@ -1,6 +1,11 @@
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
+from django.db.models.functions import TruncDate
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import filters, mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -138,3 +143,20 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
             overdue=Count("pk", filter=Q(casework__kind="task", casework__due_at__lt=now,
                                            casework__completed_at__isnull=True, casework__cancelled_at__isnull=True), distinct=True),
         ))
+
+    @action(detail=False, methods=["get"])
+    def dashboard(self, request):
+        today = timezone.localdate()
+        end = parse_date(request.query_params.get("end", "")) or today
+        start = parse_date(request.query_params.get("start", "")) or end - timedelta(days=29)
+        if start > end or end > today or end - start > timedelta(days=366):
+            raise ValidationError({"date_range": "Choose a historical range of at most 367 days."})
+        cases = self.get_queryset().filter(created_at__date__range=(start, end))
+        return Response({
+            "start": start,
+            "end": end,
+            "by_status": list(cases.values("status").annotate(count=Count("pk")).order_by("status")),
+            "by_province": list(cases.values("province").annotate(count=Count("pk")).order_by("province")),
+            "daily": list(cases.annotate(day=TruncDate("created_at", tzinfo=ZoneInfo("Africa/Harare")))
+                          .values("day").annotate(count=Count("pk")).order_by("day")),
+        })
