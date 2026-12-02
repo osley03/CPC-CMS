@@ -34,3 +34,11 @@ class NoticeRead(APIView):
         notice = get_object_or_404(available(request), pk=pk)
         available(request).filter(pk=notice.pk, read_at__isnull=True).update(read_at=timezone.now())
         return Response(status=204)
+
+
+class NoticeReadAll(APIView):
+    def post(self, request):
+        if not request.user.is_authenticated:
+            return Response(status=401)
+        available(request).filter(read_at__isnull=True).update(read_at=timezone.now())
+        return Response(status=204)

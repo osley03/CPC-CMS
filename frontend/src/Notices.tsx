@@ -19,8 +19,15 @@ export function Notices({ username }: { username: string }) {
       await client.invalidateQueries({queryKey: key});
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to mark notification as read.'); }
   }
+  async function markAll() {
+    setError('');
+    try {
+      await api('notices/read-all/', {});
+      await client.invalidateQueries({queryKey: key});
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to mark notifications as read.'); }
+  }
   return <section className="panel">
-    <h1>Notifications</h1>
+    <div className="section-head"><h1>Notifications</h1><button type="button" onClick={markAll}>Mark all as read</button></div>
     {notices.isPending && <p role="status">Loading notifications…</p>}
     {(notices.error || error) && <p role="alert" className="error">{notices.error?.message || error}</p>}
     {notices.data && <>
