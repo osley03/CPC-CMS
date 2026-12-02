@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.models import Role
+from apps.accounts.access import has_administrator_permission
 from apps.partners.models import Organisation
 from .models import Recall, RecallEvent
 
@@ -54,14 +55,14 @@ class Recalls(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.RetrieveMod
         if not self.request.user.is_authenticated:
             return Recall.objects.none()
         grants = self.request.user.grants.all()
-        if grants.filter(role__in=[Role.EXECUTIVE, Role.ADMIN]).exists():
+        if grants.filter(role=Role.EXECUTIVE).exists() or has_administrator_permission(self.request.user, "compliance"):
             return Recall.objects.all()
         scope = grants.filter(role__in=[Role.COMPLIANCE, Role.MANAGER]).values("province")
         return Recall.objects.filter(province__in=scope)
 
     @transaction.atomic
     def perform_create(self, serializer):
-        if not (self.request.user.grants.filter(role=Role.ADMIN).exists() or self.request.user.grants.filter(role=Role.COMPLIANCE,
+        if not (has_administrator_permission(self.request.user, "compliance") or self.request.user.grants.filter(role=Role.COMPLIANCE,
                                                province=serializer.validated_data["province"]).exists()):
             raise PermissionDenied()
         record = serializer.save(proposer=self.request.user)
@@ -80,11 +81,11 @@ class Recalls(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.RetrieveMod
             recall = get_object_or_404(self.get_queryset().select_for_update(), pk=pk)
             grants = request.user.grants.all()
             if operation == "publish":
-                permitted = grants.filter(role__in=[Role.EXECUTIVE, Role.ADMIN]).exists()
+                permitted = grants.filter(role=Role.EXECUTIVE).exists() or has_administrator_permission(request.user, "compliance")
             elif operation == "progress":
-                permitted = grants.filter(role__in=[Role.COMPLIANCE, Role.ADMIN]).exists()
+                permitted = grants.filter(role=Role.COMPLIANCE).exists() or has_administrator_permission(request.user, "compliance")
             else:
-                permitted = grants.filter(role__in=[Role.MANAGER, Role.ADMIN]).exists()
+                permitted = grants.filter(role=Role.MANAGER).exists() or has_administrator_permission(request.user, "compliance")
             if not permitted or (operation in {"approve", "publish"} and recall.proposer_id == request.user.pk):
                 raise PermissionDenied()
             prior, target = {

@@ -6,12 +6,14 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.models import Role
+from apps.accounts.access import has_administrator_permission
 from .models import Article, PublicationEvent
 
 
 class ContentManager(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.grants.filter(role__in=[Role.ADMIN, Role.SUPER_ADMIN]).exists()
+        return (has_administrator_permission(request.user, "content") or
+                request.user.is_authenticated and request.user.grants.filter(role=Role.SUPER_ADMIN).exists())
 
 
 class ArticleSerializer(serializers.ModelSerializer):

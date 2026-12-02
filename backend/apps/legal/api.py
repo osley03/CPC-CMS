@@ -12,6 +12,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.models import Role
+from apps.accounts.access import has_administrator_permission
 from apps.casework.services import CLOSED, case_roles
 from apps.complaints.services import visible_to
 from .models import LegalNotice, LegalRecord, NoticeEvent, NoticeTemplate
@@ -66,12 +67,12 @@ class Templates(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if not self.request.user.is_authenticated:
             return NoticeTemplate.objects.none()
-        if not self.request.user.grants.filter(role__in=[Role.LEGAL, Role.ADMIN]).exists():
+        if not (self.request.user.grants.filter(role=Role.LEGAL).exists() or has_administrator_permission(self.request.user, "legal")):
             raise PermissionDenied()
         return self.queryset
 
     def perform_create(self, serializer):
-        if not self.request.user.grants.filter(role=Role.ADMIN).exists():
+        if not has_administrator_permission(self.request.user, "legal"):
             raise PermissionDenied()
         serializer.save(approved_by=self.request.user)
 

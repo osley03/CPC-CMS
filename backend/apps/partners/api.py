@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from apps.accounts.actions import verified
+from apps.accounts.access import has_administrator_permission
 from apps.accounts.models import Role
 from apps.casework.services import CLOSED, STAFF_ACTIONS, case_roles
 from apps.complaints.services import visible_to
@@ -43,7 +44,7 @@ class Organisations(viewsets.ReadOnlyModelViewSet, mixins.CreateModelMixin):
         if not user.is_authenticated:
             return Organisation.objects.none()
         roles = set(user.grants.values_list("role", flat=True))
-        if roles & {Role.ADMIN, Role.SUPER_ADMIN}:
+        if has_administrator_permission(user, "registry") or Role.SUPER_ADMIN in roles:
             return self.queryset
         result = self.queryset.filter(membership__user=user, kind__in=roles)
         if roles & {Role.OFFICER, Role.SUPERVISOR, Role.COMPLIANCE}:
