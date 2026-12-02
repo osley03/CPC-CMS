@@ -184,6 +184,7 @@ function ComplaintDetail({ user }: { user: User }) {
   const key = ['complaint', user.username, reference];
   const result = useQuery({ queryKey: key, queryFn: () => api<Detail>('complaints/' + reference + '/') });
   const [target, setTarget] = useState('');
+  const [workspaceTab, setWorkspaceTab] = useState('overview');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const record = result.data;
@@ -205,29 +206,24 @@ function ComplaintDetail({ user }: { user: User }) {
   return <section>
     <Link to="/complaints">Complaints</Link><h1>{record.subject}</h1><p className="reference">{record.reference}</p>
     <p><a href={"/api/v1/complaints/" + record.reference + "/acknowledgement/"} download>Download acknowledgement (PDF)</a></p>
-    <div className="detail-grid">
+    <nav className="workspace-tabs" aria-label="Complaint workspace sections">{[['overview', 'Overview'], ['details', 'Details'], ['activity', 'Messages & activity'], ['evidence', 'Evidence'], ['resolution', 'Resolution'], ['workflow', 'Workflow']].map(([value, label]) => <button type="button" key={value} className={workspaceTab === value ? 'active' : ''} onClick={() => setWorkspaceTab(value)}>{label}</button>)}</nav>
+    {workspaceTab === 'overview' && <div className="detail-grid">
       <div className="panel"><span className="status">{statuses[record.status]}</span><h2>Complaint details</h2>
         <dl><dt>Supplier</dt><dd>{record.supplier}</dd><dt>Province</dt><dd>{provinces[record.province]}</dd><dt>Description</dt><dd>{record.description}</dd><dt>Requested remedy</dt><dd>{record.requested_remedy}</dd></dl>
       </div>
       <div className="panel"><h2>Status history</h2><ol className="timeline">{record.timeline.map((item, index) => <li key={index}><strong>{statuses[item.after]}</strong><small>{date(item.created_at)}{item.actor__username && " · " + item.actor__username}</small>{item.public_summary && <p>{item.public_summary}</p>}{item.note && <p>{item.note}</p>}{item.after === "assigned" && item.officer__username && <small>Assigned to {item.officer__username}</small>}</li>)}</ol></div>
-    </div>
-    {Object.keys(record.submission_details).length > 0 && <details className="panel workflow">
+    </div>}
+    {workspaceTab === 'details' && Object.keys(record.submission_details).length > 0 && <details open className="panel workflow">
       <summary>Submitted form details</summary>
       <dl>{Object.entries(record.submission_details).filter(([, value]) => value !== null && value !== "").map(([name, value]) => <div key={name}>
         <dt>{name.replaceAll("_", " ").replace(/^./, first => first.toUpperCase())}</dt><dd>{value === true ? "Yes" : value === false ? "No" : value}</dd>
       </div>)}</dl>
     </details>}
-    <Remedies reference={record.reference} username={user.username} status={record.status}/>
-    {record.can_access_mediation && <Mediation endpoint={"complaints/" + record.reference + "/mediation/"} username={user.username}/>}
-    {record.can_access_legal && <CaseLegal reference={record.reference} username={user.username}/>}
-    {record.can_use_advice && <Advisory reference={record.reference} username={user.username} canReview={record.can_review_advice}/>}
-    {record.can_control && <CaseControl reference={record.reference} username={user.username} status={record.status}/>}
-    {record.can_read_disclosures && <CaseDisclosures reference={record.reference} user={user} canDisclose={record.can_disclose}/>}
-    {record.can_read_investigation && <Investigation reference={record.reference} username={user.username} status={record.status}/>}
-    {record.can_read_assessments && <Assessment reference={record.reference} username={user.username} status={record.status}/>}
-    <Evidence key={"evidence-" + record.reference} reference={record.reference} username={user.username}/>
-    <CaseActivity key={record.reference} reference={record.reference} username={user.username}/>
-    {record.actions.length > 0 && <section className="panel workflow"><h2>Update workflow</h2><form onSubmit={advance}>
+    {workspaceTab === 'resolution' && <><Remedies reference={record.reference} username={user.username} status={record.status}/>{record.can_access_mediation && <Mediation endpoint={"complaints/" + record.reference + "/mediation/"} username={user.username}/>}{record.can_access_legal && <CaseLegal reference={record.reference} username={user.username}/>}</>}
+    {workspaceTab === 'workflow' && <>{record.can_use_advice && <Advisory reference={record.reference} username={user.username} canReview={record.can_review_advice}/>}{record.can_control && <CaseControl reference={record.reference} username={user.username} status={record.status}/>}{record.can_read_investigation && <Investigation reference={record.reference} username={user.username} status={record.status}/>}{record.can_read_assessments && <Assessment reference={record.reference} username={user.username} status={record.status}/>}</>}
+    {workspaceTab === 'evidence' && <><Evidence key={"evidence-" + record.reference} reference={record.reference} username={user.username}/>{record.can_read_disclosures && <CaseDisclosures reference={record.reference} user={user} canDisclose={record.can_disclose}/>}</>}
+    {workspaceTab === 'activity' && <CaseActivity key={record.reference} reference={record.reference} username={user.username}/>}
+    {workspaceTab === 'workflow' && record.actions.length > 0 && <section className="panel workflow"><h2>Update workflow</h2><form onSubmit={advance}>
       <label>Next status <select name="target" required value={target} onChange={event => setTarget(event.target.value)}><option value="">Select an action</option>{record.actions.map(action => <option key={action} value={action}>{statuses[action]}</option>)}</select></label>
       {target === 'assigned' && <label>Officer <select name="officer" required defaultValue=""><option value="">Select an officer</option>{record.officers.map(officer => <option key={officer.id} value={officer.id}>{officer.username}</option>)}</select></label>}
       <label>Internal workflow note <textarea name="note" maxLength={4000} required={noteRequired}/></label>
