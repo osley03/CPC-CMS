@@ -12,6 +12,7 @@ from apps.administration.api import AuditEvents, Catalogue, Categories, Departme
 from apps.complaints.api import ComplaintViewSet
 from apps.casework.escalations import Escalations
 from apps.notifications.api import NoticeList, NoticeRead
+from apps.casework.inbox import CaseworkInbox
 from apps.education.api import EditorialViewSet, PublicArticleViewSet
 from apps.reporting.api import OperationsReport
 from apps.recalls.api import Alerts, Recalls
@@ -63,6 +64,7 @@ urlpatterns = [
     path("api/v1/reports/operations/", OperationsReport.as_view()),
     path("api/v1/notices/", NoticeList.as_view()),
     path("api/v1/notices/<int:pk>/read/", NoticeRead.as_view()),
+    path("api/v1/queues/<str:queue>/", CaseworkInbox.as_view()),
     path("api/v1/schema/", SpectacularAPIView.as_view()),
     path("api/v1/", include(router.urls)),
 ]

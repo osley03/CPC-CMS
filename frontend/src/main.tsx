@@ -27,6 +27,7 @@ import { InitialAdmin } from './InitialAdmin';
 import { AdministratorAccess } from './AdministratorAccess';
 import { CaseLegal, NoticeTemplates } from './Legal';
 import { Mediation } from './Mediation';
+import { WorkQueue } from './WorkQueue';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -324,6 +325,9 @@ function App() {
         <Route path="/assisted-intake" element={protect(actor => actor.roles.includes("administrator") ? <AssistedIntake/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/legal-templates" element={protect(actor => actor.roles.includes("administrator") ? <NoticeTemplates username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
+        <Route path="/messages" element={protect(actor => <WorkQueue queue="messages" username={actor.username}/>)}/>
+        <Route path="/appointments" element={protect(actor => <WorkQueue queue="appointments" username={actor.username}/>)}/>
+        <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
         <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
         <Route path="/complaints/:reference" element={protect(actor => <ComplaintDetail user={actor}/>)}/>
