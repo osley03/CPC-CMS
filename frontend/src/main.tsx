@@ -141,7 +141,8 @@ function Dashboard({ user }: { user: User }) {
   const search = searchParams.get('search') ?? '';
   const reference = searchParams.get('reference') ?? '';
   const status = searchParams.get('status') ?? '';
-  const params = new URLSearchParams({ page: String(page), search, status, reference });
+  const ordering = searchParams.get('ordering') ?? '-created_at';
+  const params = new URLSearchParams({ page: String(page), search, status, reference, ordering });
   const list = useQuery({ queryKey: ['complaints', user.username, params.toString()], queryFn: () => api<ComplaintPage>('complaints/?' + params) });
   const metrics = useQuery({ queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/') });
   const priorityQueue = isAdministrator ? 'tasks' : 'messages';
@@ -161,12 +162,13 @@ function Dashboard({ user }: { user: User }) {
       <form className="filters" onSubmit={event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
-        setSearchParams({search: String(values.get('search') ?? ''), reference: String(values.get('reference') ?? ''), status: String(values.get('status') ?? '')});
+        setSearchParams({search: String(values.get('search') ?? ''), reference: String(values.get('reference') ?? ''), status: String(values.get('status') ?? ''), ordering: String(values.get('ordering') ?? '-created_at')});
         setPage(1);
       }}>
         <label>Search <input name="search" defaultValue={search} placeholder="Subject, supplier or description"/></label>
         <label>Reference <input name="reference" defaultValue={reference} placeholder="Full or partial reference"/></label>
-        <label>Status <select name="status" value={status} onChange={event => setSearchParams({search, reference, status: event.target.value})}><option value="">All statuses</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Status <select name="status" value={status} onChange={event => setSearchParams({search, reference, status: event.target.value, ordering})}><option value="">All statuses</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Sort <select name="ordering" value={ordering} onChange={event => setSearchParams({search, reference, status, ordering: event.target.value})}><option value="-created_at">Newest submitted</option><option value="created_at">Oldest submitted</option><option value="-updated_at">Recently updated</option><option value="subject">Subject A–Z</option><option value="supplier">Supplier A–Z</option><option value="status">Status</option></select></label>
         <button><Search size={16}/> Search</button>
       </form>
       <Failure error={list.error}/>

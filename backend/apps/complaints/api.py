@@ -71,7 +71,15 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
         reference = self.request.query_params.get("reference", "").strip()
         if reference:
             queryset = queryset.filter(reference__icontains=reference.replace("-", ""))
-        return super().filter_queryset(queryset)
+        queryset = super().filter_queryset(queryset)
+        ordering = self.request.query_params.get("ordering", "-created_at")
+        permitted_ordering = {
+            "created_at", "-created_at", "updated_at", "-updated_at",
+            "subject", "-subject", "supplier", "-supplier", "status", "-status",
+        }
+        if ordering not in permitted_ordering:
+            raise ValidationError({"ordering": "Choose a supported sort order."})
+        return queryset.order_by(ordering, "-pk")
 
     def perform_create(self, serializer):
         if not self.request.user.grants.filter(role=Role.CONSUMER).exists():
