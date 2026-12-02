@@ -21,6 +21,8 @@ class AssessmentSerializer(serializers.ModelSerializer):
 
 
 def assessment_roles(user, complaint):
+    if user.grants.filter(role=Role.ADMIN).exists():
+        return {Role.INTAKE, Role.SUPERVISOR}
     return set(user.grants.filter(
         province=complaint.province, role__in=[Role.INTAKE, Role.SUPERVISOR],
     ).values_list("role", flat=True))

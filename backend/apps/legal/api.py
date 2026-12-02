@@ -66,12 +66,12 @@ class Templates(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if not self.request.user.is_authenticated:
             return NoticeTemplate.objects.none()
-        if not self.request.user.grants.filter(role__in=[Role.LEGAL, Role.SUPER_ADMIN]).exists():
+        if not self.request.user.grants.filter(role__in=[Role.LEGAL, Role.ADMIN]).exists():
             raise PermissionDenied()
         return self.queryset
 
     def perform_create(self, serializer):
-        if not self.request.user.grants.filter(role=Role.SUPER_ADMIN).exists():
+        if not self.request.user.grants.filter(role=Role.ADMIN).exists():
             raise PermissionDenied()
         serializer.save(approved_by=self.request.user)
 

@@ -29,13 +29,14 @@ class ManagementActions:
         if request.method == "GET":
             complaint = self.get_object()
             scoped = request.user.grants.filter(province=complaint.province)
-            supervisor = scoped.filter(role=Role.SUPERVISOR).exists()
+            administrator = request.user.grants.filter(role=Role.ADMIN).exists()
+            supervisor = administrator or scoped.filter(role=Role.SUPERVISOR).exists()
             manager = scoped.filter(role=Role.MANAGER).exists()
-            if not supervisor and not manager:
+            if not administrator and not supervisor and not manager:
                 raise PermissionDenied()
             controls = complaint.control_events.values("operation", "reason", "changes", "created_at")
             candidates = Grant.objects.filter(
-                role__in=(Role.OFFICER, *SPECIALISTS), province=complaint.province, user__is_active=True,
+                role=Role.ADMIN, user__is_active=True,
             ).order_by("role", "user__username").values("role", "user_id", "user__username")
             targets = request.user.grants.filter(role=Role.MANAGER).exclude(
                 province=complaint.province,
@@ -51,7 +52,7 @@ class ManagementActions:
             values = data.validated_data
             operation = values["operation"]
             role = Role.MANAGER if operation == CaseControlEvent.Operation.TRANSFER else Role.SUPERVISOR
-            if not request.user.grants.filter(role=role, province=complaint.province).exists():
+            if not (request.user.grants.filter(role=Role.ADMIN).exists() or request.user.grants.filter(role=role, province=complaint.province).exists()):
                 raise PermissionDenied()
             if operation == CaseControlEvent.Operation.REOPEN:
                 changes = self.reopen(complaint, request.user, values["reason"])
@@ -84,9 +85,9 @@ class ManagementActions:
 
     @staticmethod
     def transfer(complaint, actor, destination):
-        if not destination or destination == complaint.province or not actor.grants.filter(
+        if not destination or destination == complaint.province or not (actor.grants.filter(role=Role.ADMIN).exists() or actor.grants.filter(
             role=Role.MANAGER, province=destination,
-        ).exists():
+        ).exists()):
             raise ValidationError("The destination must be another province in your authorised scope.")
         if complaint.status not in {Status.SUBMITTED, Status.ACCEPTED, Status.ASSIGNED, Status.INVESTIGATING}:
             raise ValidationError("Transfer is only available before a remedy proposal.")
@@ -112,10 +113,10 @@ class ManagementActions:
         if role is None:
             raise ValidationError("Choose a specialist role.")
         person = get_user_model().objects.filter(
-            pk=values.get("officer"), is_active=True, grants__role=role, grants__province=complaint.province,
+            pk=values.get("officer"), is_active=True, grants__role=Role.ADMIN,
         ).first()
         if person is None:
-            raise ValidationError("Choose an active officer with the matching role and province.")
+            raise ValidationError("Choose an active Administrator.")
         if role != Role.OFFICER:
             prior = SpecialistAssignment.objects.filter(complaint=complaint, role=role).first()
             SpecialistAssignment.objects.update_or_create(complaint=complaint, role=role, defaults={"user": person})

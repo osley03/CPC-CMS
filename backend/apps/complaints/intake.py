@@ -35,7 +35,7 @@ class IntakeActions:
         data.is_valid(raise_exception=True)
         values = data.validated_data
         province = values["province"]
-        if not request.user.grants.filter(role=Role.INTAKE, province=province).exists():
+        if not (request.user.grants.filter(role=Role.ADMIN).exists() or request.user.grants.filter(role=Role.INTAKE, province=province).exists()):
             raise PermissionDenied()
         email = values.pop("consumer_email").lower()
         consumer = get_user_model().objects.filter(username=email, is_active=True, grants__role=Role.CONSUMER).first()
