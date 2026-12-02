@@ -16,7 +16,7 @@ import { Evidence } from './Evidence';
 import { ComplaintWizard } from './ComplaintWizard';
 import { Notices } from './Notices';
 import { Editorial, Operations, ResourceArticle, Resources } from './PublicServices';
-import { CaseDisclosures, OrganisationManager, Stakeholders, SupplierPortal } from './Partners';
+import { CaseDisclosures, OrganisationManager } from './Partners';
 import { CaseControl } from './CaseControl';
 import { Remedies } from './Remedies';
 import { Administration } from './Administration';
@@ -323,8 +323,8 @@ function App() {
         <Route path="/reports" element={protect(actor => <Operations username={actor.username}/>)}/>
         <Route path="/editorial" element={protect(actor => <Editorial username={actor.username}/>)}/>
         <Route path="/organisations" element={protect(actor => <OrganisationManager username={actor.username}/>)}/>
-        <Route path="/supplier" element={protect(actor => <SupplierPortal username={actor.username}/>)}/>
-        <Route path="/stakeholders" element={protect(actor => <Stakeholders user={actor}/>)}/>
+        <Route path="/supplier" element={<Navigate to="/organisations" replace/>}/>
+        <Route path="/stakeholders" element={<Navigate to="/organisations" replace/>}/>
         <Route path="/administration" element={protect(actor => <Administration key={actor.username} user={actor}/>)}/>
         <Route path="/recall-alerts" element={<Recalls key="public"/>}/>
         <Route path="/recalls" element={protect(actor => <Recalls key={actor.username} user={actor}/>)}/>
