@@ -5,25 +5,24 @@ export const roles = {
 
 type Role = keyof typeof roles;
 
-export const modules: { path: string; label: string; roles?: Role[] }[] = [
-  { path: '/dashboard', label: 'Dashboard' },
-  { path: '/complaints', label: 'My complaints', roles: ['consumer'] },
-  { path: '/complaints/new', label: 'Lodge complaint', roles: ['consumer'] },
-  { path: '/messages', label: 'Messages' },
-  { path: '/appointments', label: 'Appointments' },
-  { path: '/outcomes', label: 'Resolutions & feedback', roles: ['consumer'] },
-  { path: '/complaints', label: 'Complaints management', roles: ['administrator'] },
-  { path: '/assisted-intake', label: 'Register complaint', roles: ['administrator'] },
-  { path: '/tasks', label: 'Tasks & follow-ups', roles: ['administrator'] },
-  { path: '/reports', label: 'Reports & analytics', roles: ['administrator'] },
-  { path: '/recalls', label: 'Public notices & alerts', roles: ['administrator'] },
-  { path: '/editorial', label: 'Content management', roles: ['administrator'] },
-  { path: '/organisations', label: 'Supplier registry', roles: ['administrator'] },
-  { path: '/legal-templates', label: 'Document templates', roles: ['administrator'] },
-  { path: '/administration', label: 'System settings', roles: ['administrator'] },
-  { path: '/resources', label: 'Consumer resources' },
-  { path: '/notifications', label: 'Notifications' },
-  { path: '/profile', label: 'My account' },
+export const modules: { path: string; label: string; group: string; roles?: Role[] }[] = [
+  { path: '/dashboard', label: 'Dashboard', group: 'Main' },
+  { path: '/complaints/new', label: 'Lodge complaint', group: 'Main', roles: ['consumer'] },
+  { path: '/complaints', label: 'My complaints', group: 'Main', roles: ['consumer'] },
+  { path: '/complaints', label: 'Complaints management', group: 'Complaint operations', roles: ['administrator'] },
+  { path: '/assisted-intake', label: 'Register complaint', group: 'Complaint operations', roles: ['administrator'] },
+  { path: '/tasks', label: 'Tasks & follow-ups', group: 'Complaint operations', roles: ['administrator'] },
+  { path: '/messages', label: 'Messages', group: 'Communication' },
+  { path: '/appointments', label: 'Appointments', group: 'Communication' },
+  { path: '/outcomes', label: 'Resolutions & feedback', group: 'Communication', roles: ['consumer'] },
+  { path: '/reports', label: 'Reports & analytics', group: 'Institutional oversight', roles: ['administrator'] },
+  { path: '/recalls', label: 'Public notices & alerts', group: 'Institutional oversight', roles: ['administrator'] },
+  { path: '/editorial', label: 'Content management', group: 'Institutional oversight', roles: ['administrator'] },
+  { path: '/organisations', label: 'Supplier registry', group: 'Institutional oversight', roles: ['administrator'] },
+  { path: '/legal-templates', label: 'Document templates', group: 'Administration', roles: ['administrator'] },
+  { path: '/administration', label: 'System settings', group: 'Administration', roles: ['administrator'] },
+  { path: '/resources', label: 'Consumer resources', group: 'Resources' },
+  { path: '/notifications', label: 'Notifications', group: 'Resources' },
 ];
 
 export function workspaceModules(grants: string[]) {
