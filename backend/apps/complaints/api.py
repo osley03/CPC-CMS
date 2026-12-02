@@ -106,6 +106,7 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
             timeline_fields += ["note", "actor__username", "officer__username"]
         return Response({
             **self.get_serializer(complaint).data,
+            "assigned_administrator": complaint.officer.username if complaint.officer_id else None,
             "submission_details": complaint.submission_details,
             "can_read_disclosures": staff_reader,
             "can_read_investigation": bool(case_access & INVESTIGATION_ROLES),

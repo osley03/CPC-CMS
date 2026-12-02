@@ -4,6 +4,7 @@ export type Complaint = {
   requested_remedy: string; province: string; status: string; created_at: string;
 };
 export type Detail = Complaint & {
+  assigned_administrator: string | null;
   can_read_disclosures: boolean; can_read_assessments: boolean; can_read_investigation: boolean; can_disclose: boolean; can_control: boolean; can_access_legal: boolean; can_access_mediation: boolean; can_use_advice: boolean; can_review_advice: boolean;
   actions: string[]; officers: { id: number; username: string }[];
   submission_details: Record<string, string | boolean | null>;
