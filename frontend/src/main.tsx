@@ -81,7 +81,7 @@ function Landing({ user }: { user: User | null }) {
   </>;
 }
 
-function Account({ registration = false }: { registration?: boolean }) {
+function Account({ registration = false, administrator = false }: { registration?: boolean; administrator?: boolean }) {
   const client = useQueryClient();
   const [notice, setNotice] = useState("");
   const [needsMfa, setNeedsMfa] = useState(false);
@@ -103,19 +103,20 @@ function Account({ registration = false }: { registration?: boolean }) {
         const result = await api<{detail: string}>('register/', values);
         setNotice(result.detail);
       } else {
-        const result = await api<{user: User} | {mfa_required: true}>('login/', values);
+        const result = await api<{user: User} | {mfa_required: true}>('login/', {...values, portal: administrator ? 'administrator' : 'consumer'});
         if ('mfa_required' in result) {
           setNeedsMfa(true);
           return;
         }
         const session = result;
+        event.currentTarget.reset();
         client.removeQueries({ predicate: query => query.queryKey[0] !== 'session' });
         client.setQueryData(sessionKey, session);
       }
     } catch (error) { setError(error); } finally { setBusy(false); }
   }
   return <section className="panel narrow">
-    <h1>{registration ? 'Create a consumer account' : 'Sign in'}</h1>
+    <h1>{registration ? 'Create a consumer account' : administrator ? 'Administrator sign in' : 'Consumer sign in'}</h1>
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={submit}>
       <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
@@ -124,9 +125,9 @@ function Account({ registration = false }: { registration?: boolean }) {
       {needsMfa && <><p className="hint">Enter the current code from your authenticator. This browser will be trusted for 30 days after you sign in.</p><label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label></>}
       <Failure error={error}/>
       <button disabled={busy || Boolean(notice)}>{registration ? 'Create account' : 'Sign in'}</button>
-      <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>
+      {!administrator && <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>}
       {!registration && <Link to="/recovery-email">Forgot your password?</Link>}
-      <Link to="/verification-email">Resend code</Link>
+      {!administrator && <Link to="/verification-email">Resend code</Link>}
     </form>
   </section>;
 }
@@ -312,6 +313,7 @@ function App() {
         <Route path="/" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Landing user={null}/>}/>
         <Route path="/dashboard" element={protect(actor => <Dashboard user={actor}/>)}/>
         <Route path="/login" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="login"/>}/>
+        <Route path="/administrator-login" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="administrator-login" administrator/>}/>
         <Route path="/register" element={user ? <Navigate to={workspaceHome(user.roles)} replace/> : <Account key="register" registration/>}/>
         <Route path="/verify" element={<AccountRecovery key="verify" mode="verify"/>}/>
         <Route path="/reset" element={<AccountRecovery key="reset" mode="reset"/>}/>

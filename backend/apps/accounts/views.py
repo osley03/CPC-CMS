@@ -114,7 +114,14 @@ def sign_in(request):
         return JsonResponse({"detail": "Incorrect email or password."}, status=403)
     if not verified(user):
         return JsonResponse({"detail": "Verify your email address before signing in."}, status=403)
+    portal = data.get("portal", "consumer")
+    if portal not in {"consumer", "administrator"}:
+        return JsonResponse({"detail": "Choose a valid sign-in portal."}, status=400)
     requires_mfa = user.grants.exclude(role=Role.CONSUMER).exists()
+    if portal == "administrator" and not user.grants.filter(role=Role.ADMIN).exists():
+        return JsonResponse({"detail": "This account does not have Administrator access."}, status=403)
+    if portal == "consumer" and user.grants.filter(role=Role.ADMIN).exists():
+        return JsonResponse({"detail": "Use the private Administrator sign-in page for this account."}, status=403)
     has_mfa_factor = TotpFactor.objects.filter(user=user).exists()
     completed_mfa = False
     if requires_mfa and has_mfa_factor and not trusted_device(request, user):
