@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, useNavigate, NavLink } from 'react-router-dom';
-import { ArrowUpRight, ClipboardList, Eye, EyeOff, FileText, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Scale, Search, ShieldCheck, UserRound, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList, Eye, EyeOff, FilePlus, FileText, FolderOpen, LayoutDashboard, ListChecks, LogOut, Menu, MessagesSquare, PanelLeftClose, Scale, Search, Settings, ShieldCheck, UserRound, X } from 'lucide-react';
 
 import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
 import './styles.css';
@@ -43,6 +43,13 @@ const provinces: Record<string, string> = {
 const date = (value: string) => new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeZone: 'Africa/Harare',
 }).format(new Date(value));
+const moduleIcons: Record<string, typeof LayoutDashboard> = {
+  '/dashboard': LayoutDashboard, '/complaints': FolderOpen, '/complaints/new': FilePlus,
+  '/messages': MessagesSquare, '/appointments': CalendarDays, '/tasks': ListChecks,
+  '/reports': ChartNoAxesCombined, '/recalls': Bell, '/editorial': BookOpen,
+  '/organisations': FolderOpen, '/legal-templates': FileText, '/administration': Settings,
+  '/resources': BookOpen, '/notifications': Bell, '/profile': UserRound,
+};
 
 function Failure({ error }: { error: unknown }) {
   return error ? <p role="alert" className="error">{error instanceof Error ? error.message : 'An error occurred.'}</p> : null;
@@ -229,7 +236,7 @@ function App() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState<unknown>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('icpcms-sidebar') === 'open');
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
   const user = session.data?.user ?? null;
   const available = user ? workspaceModules(user.roles) : [];
@@ -238,6 +245,7 @@ function App() {
   };
   const current = workspacePath(pathname);
   const showWorkspace = Boolean(user && available.some(item => item.path === current));
+  useEffect(() => { localStorage.setItem('icpcms-sidebar', sidebarOpen ? 'open' : 'closed'); }, [sidebarOpen]);
   useEffect(() => {
     if (!user) return;
     let ended = false;
@@ -288,7 +296,7 @@ function App() {
     {showWorkspace && user && <aside className="module-sidebar" id="workspace-sidebar">
       <div className="sidebar-head"><div><span className="sidebar-kicker">Workspace</span><p>{workspaceTitle(user.roles)}</p></div><button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close workspace menu"><X size={19}/></button></div>
       <nav aria-label="Workspace modules">
-        {available.map(item => <NavLink key={item.path} to={item.path} end onClick={closeSidebarOnPhone}>{item.label}</NavLink>)}
+        {available.map((item, index) => { const Icon = moduleIcons[item.path] ?? FolderOpen; return <NavLink key={item.path + index} to={item.path} end onClick={closeSidebarOnPhone}><Icon size={17}/><span>{item.label}</span></NavLink>; })}
       </nav>
       <div className="sidebar-footer">
         <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/>My account</Link>
