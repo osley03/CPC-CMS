@@ -2,7 +2,7 @@ import { workspaceModules, workspaceHome, workspaceTitle, workspacePath } from "
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, useNavigate, NavLink } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, useNavigate, useSearchParams, NavLink } from 'react-router-dom';
 import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList, Eye, EyeOff, FilePlus, FileText, FolderOpen, LayoutDashboard, ListChecks, LogOut, Menu, MessagesSquare, PanelLeftClose, Scale, Search, Settings, ShieldCheck, UserRound, X } from 'lucide-react';
 
 import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
@@ -133,9 +133,10 @@ function Account({ registration = false }: { registration?: boolean }) {
 function Dashboard({ user }: { user: User }) {
   const isAdministrator = user.roles.includes('administrator');
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [reference, setReference] = useState('');
-  const [status, setStatus] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get('search') ?? '';
+  const reference = searchParams.get('reference') ?? '';
+  const status = searchParams.get('status') ?? '';
   const params = new URLSearchParams({ page: String(page), search, status, reference });
   const list = useQuery({ queryKey: ['complaints', user.username, params.toString()], queryFn: () => api<ComplaintPage>('complaints/?' + params) });
   const metrics = useQuery({ queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/') });
@@ -146,19 +147,17 @@ function Dashboard({ user }: { user: User }) {
     </div>
     <Failure error={metrics.error}/>
     {metrics.isPending && <p role="status">Loading summary…</p>}
-    {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <Link className="panel metric-link" key={label} to={label === 'submitted' ? '/complaints?status=submitted' : label === 'closed' ? '/complaints?status=closed' : '/complaints'}><span>{label.replace(/^./, character => character.toUpperCase())}</span><strong>{value}</strong></Link>)}</div>}
+    {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <Link className="panel metric-link" key={label} to={label === 'submitted' ? '/complaints?status=submitted' : label === 'resolved' ? '/complaints?status=verified' : label === 'closed' ? '/complaints?status=closed' : '/complaints'}><span>{label.replace(/^./, character => character.toUpperCase())}</span><strong>{value}</strong></Link>)}</div>}
     <div className="panel">
       <form className="filters" onSubmit={event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
-        setSearch(String(values.get('search')));
-        setReference(String(values.get('reference')));
-        setStatus(String(values.get('status')));
+        setSearchParams({search: String(values.get('search') ?? ''), reference: String(values.get('reference') ?? ''), status: String(values.get('status') ?? '')});
         setPage(1);
       }}>
-        <label>Search <input name="search" placeholder="Subject, supplier or description"/></label>
-        <label>Reference <input name="reference" placeholder="Full or partial reference"/></label>
-        <label>Status <select name="status"><option value="">All statuses</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Search <input name="search" defaultValue={search} placeholder="Subject, supplier or description"/></label>
+        <label>Reference <input name="reference" defaultValue={reference} placeholder="Full or partial reference"/></label>
+        <label>Status <select name="status" value={status} onChange={event => setSearchParams({search, reference, status: event.target.value})}><option value="">All statuses</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <button><Search size={16}/> Search</button>
       </form>
       <Failure error={list.error}/>
