@@ -38,9 +38,10 @@ class ManagementActions:
             candidates = Grant.objects.filter(
                 role=Role.ADMIN, user__is_active=True,
             ).order_by("role", "user__username").values("role", "user_id", "user__username")
-            targets = request.user.grants.filter(role=Role.MANAGER).exclude(
+            targets = ([province for province, _ in Province.choices if province != complaint.province]
+                       if administrator else request.user.grants.filter(role=Role.MANAGER).exclude(
                 province=complaint.province,
-            ).values_list("province", flat=True).distinct()
+            ).values_list("province", flat=True).distinct())
             page = self.paginate_queryset(controls)
             result = self.get_paginated_response(page)
             result.data.update(candidates=list(candidates), targets=list(targets), supervisor=supervisor)

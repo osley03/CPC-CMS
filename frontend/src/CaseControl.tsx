@@ -8,13 +8,11 @@ type Control = {
   results: {operation: string; reason: string; created_at: string}[];
 };
 
-const operations: Record<string, string> = {reopen: 'Reopen case', reassign: 'Reassign officer', specialist: 'Assign specialist', transfer: 'Transfer province'};
-const roles: Record<string, string> = {investigator: 'Investigation officer', mediator: 'Mediation officer', legal: 'Legal officer'};
+const operations: Record<string, string> = {reopen: 'Reopen case', reassign: 'Reassign Administrator', transfer: 'Transfer province'};
 
 export function CaseControl({reference, username, status}: {reference: string; username: string; status: string}) {
   const [page, setPage] = useState(1);
   const [operation, setOperation] = useState('');
-  const [role, setRole] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const client = useQueryClient();
@@ -22,7 +20,7 @@ export function CaseControl({reference, username, status}: {reference: string; u
   const path = 'complaints/' + reference + '/case-control/';
   const control = useQuery({queryKey: [...key, page], queryFn: () => api<Control>(path + '?page=' + page)});
   const closed = ['closed', 'rejected'].includes(status);
-  const actions = control.data?.supervisor ? (closed ? ['reopen'] : ['reassign', 'specialist']) : [];
+  const actions = control.data?.supervisor ? (closed ? ['reopen'] : ['reassign']) : [];
   if (['submitted', 'accepted', 'assigned', 'investigating'].includes(status) && control.data?.targets.length) actions.push('transfer');
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,14 +51,11 @@ export function CaseControl({reference, username, status}: {reference: string; u
         <button disabled={!control.data.next} onClick={() => setPage(page + 1)}>Next</button>
       </div>}
       {actions.length > 0 && <form onSubmit={save}>
-        <label>Action <select name="operation" value={operation} onChange={e => {setOperation(e.target.value); setRole('');}} required>
+        <label>Action <select name="operation" value={operation} onChange={e => setOperation(e.target.value)} required>
           <option value="">Select an action</option>{actions.map(item => <option value={item} key={item}>{operations[item]}</option>)}
         </select></label>
-        {operation === 'specialist' && <label>Role <select name="role" value={role} onChange={e => setRole(e.target.value)} required>
-          <option value="">Choose a role</option>{Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>}
-        {(operation === 'reassign' || (operation === 'specialist' && role)) && <label>Officer <select name="officer" key={role} required>
-          <option value="">Choose an officer</option>{control.data.candidates.filter(item => item.role === (operation === 'reassign' ? 'officer' : role))
+        {operation === 'reassign' && <label>Administrator <select name="officer" required>
+          <option value="">Choose an Administrator</option>{control.data.candidates
             .map(item => <option key={item.user_id} value={item.user_id}>{item.user__username}</option>)}
         </select></label>}
         {operation === 'transfer' && <label>Destination province <select name="province" required>
