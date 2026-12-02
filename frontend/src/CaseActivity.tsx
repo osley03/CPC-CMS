@@ -18,7 +18,7 @@ type ActivityPage = {
   actions: string[]; results: Entry[]; open_requests: { id: number; subject: string }[];
 };
 
-export function CaseActivity({ reference, username }: { reference: string; username: string }) {
+export function CaseActivity({ reference, username, kinds }: { reference: string; username: string; kinds?: string[] }) {
   const [page, setPage] = useState(1);
   const [kind, setKind] = useState('');
   const [error, setError] = useState('');
@@ -26,7 +26,8 @@ export function CaseActivity({ reference, username }: { reference: string; usern
   const client = useQueryClient();
   const key = ['activity', username, reference];
   const base = 'complaints/' + reference + '/';
-  const activity = useQuery({queryKey: [...key, page], queryFn: () => api<ActivityPage>(base + 'activity/?page=' + page)});
+  const kindQuery = kinds?.join(',') ?? '';
+  const activity = useQuery({queryKey: [...key, page, kindQuery], queryFn: () => api<ActivityPage>(base + 'activity/?page=' + page + (kindQuery ? '&kind=' + encodeURIComponent(kindQuery) : ''))});
 
   async function send(path: string, body: unknown) {
     setError('');
@@ -57,7 +58,7 @@ export function CaseActivity({ reference, username }: { reference: string; usern
     }
   }
   const data = activity.data;
-  const actions = data?.actions.filter(item => item !== 'information_response' || data.open_requests.length) ?? [];
+  const actions = data?.actions.filter(item => (!kinds || kinds.includes(item)) && (item !== 'information_response' || data.open_requests.length)) ?? [];
   return <section className="panel workflow">
     <h2>Case activity</h2>
     {activity.isPending && <p role="status">Loading case activity…</p>}

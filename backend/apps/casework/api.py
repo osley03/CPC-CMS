@@ -78,6 +78,12 @@ class CaseworkActions:
             read_by_user=Exists(Receipt.objects.filter(entry_id=OuterRef("pk"), user=request.user)),
             answered=Exists(Entry.objects.filter(reply_to_id=OuterRef("pk"), kind=Entry.Kind.RESPONSE)),
         )
+        requested_kinds = [kind for kind in request.query_params.get("kind", "").split(",") if kind]
+        if requested_kinds:
+            invalid_kinds = set(requested_kinds) - set(Entry.Kind.values)
+            if invalid_kinds:
+                raise ValidationError({"kind": "Choose valid activity types."})
+            entries = entries.filter(kind__in=requested_kinds)
         page = self.paginate_queryset(entries)
         results = EntryDisplay(page, many=True, context={"request": request, "roles": roles, "complaint_status": complaint.status})
         response = self.get_paginated_response(results.data)
