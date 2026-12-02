@@ -108,7 +108,10 @@ class AccountChange(serializers.Serializer):
 
 
 class AccountAccess(serializers.Serializer):
-    role = serializers.ChoiceField(choices=[(Role.CONSUMER, "Consumer"), (Role.ADMIN, "Administrator")])
+    # Administrator credentials must only be created through the protected
+    # setup endpoint, where a TOTP factor is enrolled atomically with the
+    # account.  Ordinary account editing must never create an MFA-less admin.
+    role = serializers.ChoiceField(choices=[(Role.CONSUMER, "Consumer")])
 
 
 class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
@@ -146,8 +149,6 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
             if user == request.user or user.grants.filter(role=Role.ADMIN).exists():
                 raise ValidationError("Administrator access requires the protected setup process.")
             Grant.objects.filter(user=user).delete()
-            if data.validated_data["role"] == Role.ADMIN and Grant.objects.filter(role=Role.ADMIN).count() >= 3:
-                raise ValidationError("The maximum number of Administrator accounts has been created.")
             Grant.objects.create(user=user, role=data.validated_data["role"])
             AdministrativeEvent.objects.create(
                 actor=request.user,

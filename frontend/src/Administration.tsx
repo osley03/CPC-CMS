@@ -13,11 +13,11 @@ const provinces = {
   midlands: 'Midlands', 'mash-central': 'Mashonaland Central', 'mash-east': 'Mashonaland East',
   'mash-west': 'Mashonaland West', 'mat-north': 'Matabeleland North', 'mat-south': 'Matabeleland South',
 };
-const assignableRoles = [['consumer', 'Consumer'], ['administrator', 'Administrator']] as const;
+const assignableRoles = [['consumer', 'Consumer']] as const;
 
 function AccountAccess({ account, save, busy }: {account: Account; save: (endpoint: string, values: Record<string, unknown>, method: 'POST' | 'PATCH') => Promise<boolean>; busy: boolean}) {
   const current = account.roles[0];
-  const [role, setRole] = useState(current?.role === 'administrator' ? 'administrator' : 'consumer');
+  const [role, setRole] = useState('consumer');
   return <details>
     <summary>Assign workspace role</summary>
     <form onSubmit={async event => {
@@ -27,7 +27,7 @@ function AccountAccess({ account, save, busy }: {account: Account; save: (endpoi
       <label>Role <select value={role} onChange={event => setRole(event.target.value)}>
         {assignableRoles.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <p className="hint">Saving replaces this account’s current access. Administrator accounts are limited to three and must complete protected administrator setup.</p>
+      <p className="hint">Administrator accounts can only be created through protected Administrator setup, which enrols an authenticator before private access is permitted.</p>
       <button disabled={busy}>Save account access</button>
     </form>
   </details>;
