@@ -1,6 +1,7 @@
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.db.models import Q
 
 from apps.accounts.models import Role
 from apps.complaints.services import visible_to
@@ -17,13 +18,25 @@ class CaseworkInbox(APIView):
     }
 
     def get(self, request, queue):
+        entries = Entry.objects.filter(complaint__in=visible_to(request.user))
+        if not request.user.grants.filter(role=Role.ADMIN).exists():
+            entries = entries.filter(consumer_visible=True)
+        if queue == "summary":
+            # Completed and cancelled records are history, not outstanding work.
+            open_entries = entries.filter(cancelled_at__isnull=True).filter(
+                Q(kind__in=[Entry.Kind.MESSAGE, Entry.Kind.REQUEST, Entry.Kind.RESPONSE,
+                             Entry.Kind.APPOINTMENT, Entry.Kind.REMEDY, Entry.Kind.REVIEW,
+                             Entry.Kind.REOPEN]) |
+                Q(kind=Entry.Kind.TASK, completed_at__isnull=True)
+            )
+            return Response({
+                name: open_entries.filter(kind__in=kinds).count()
+                for name, kinds in self.kind_groups.items()
+            })
         kinds = self.kind_groups.get(queue)
         if kinds is None:
             return Response({"detail": "Unknown work queue."}, status=404)
-        entries = Entry.objects.filter(complaint__in=visible_to(request.user), kind__in=kinds)
-        if not request.user.grants.filter(role=Role.ADMIN).exists():
-            entries = entries.filter(consumer_visible=True)
-        entries = entries.select_related("complaint", "author").order_by("-created_at")[:100]
+        entries = entries.filter(kind__in=kinds).select_related("complaint", "author").order_by("-created_at")[:100]
         return Response({"results": [
             {
                 "id": entry.pk,

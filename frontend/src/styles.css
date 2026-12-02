@@ -52,6 +52,8 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .module-sidebar a { align-items: center; border-radius: .5rem; color: #eaf5ed; display: flex; gap: .6rem; min-height: 42px; padding: .55rem .7rem; text-decoration: none; transition: background .18s ease, transform .18s ease; }
 .module-sidebar a:hover { background: rgba(255,255,255,.13); transform: translateX(3px); }
 .module-sidebar a[aria-current="page"] { background: #e7c786; color: #142b45; font-weight: 750; }
+.nav-counter { align-items: center; background: #e7c786; border-radius: 999px; color: #142b45; display: inline-flex; font-size: .69rem; font-weight: 800; justify-content: center; margin-left: auto; min-width: 1.35rem; padding: .05rem .32rem; }
+.module-sidebar a[aria-current="page"] .nav-counter { background: #142b45; color: #fff; }
 .sidebar-footer { border-top: 1px solid rgba(255,255,255,.2); display: grid; gap: .35rem; margin-top: 1rem; padding: 1rem .35rem .15rem; }
 .sidebar-footer a,.sidebar-footer button { align-items: center; background: transparent; color: #edf7f0; display: flex; font-weight: 650; gap: .55rem; justify-content: flex-start; min-height: 40px; padding: .45rem .35rem; text-decoration: none; }
 .sidebar-footer button:hover,.sidebar-footer a:hover { color: #f4d495; }
@@ -66,6 +68,8 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .sidebar-closed .module-sidebar a,.sidebar-closed .module-sidebar button { justify-content: center; padding-inline: .35rem; }
 .sidebar-closed .sidebar-footer { padding-inline: 0; }
 .sidebar-closed .sidebar-footer .sidebar-profile { justify-content: center; }
+.sidebar-closed .nav-counter { font-size: 0; height: .43rem; min-width: .43rem; overflow: hidden; padding: 0; position: absolute; right: .45rem; top: .34rem; width: .43rem; }
+.sidebar-closed .module-sidebar a { position: relative; }
 .workspace-toggle { background: #eef5f0; color: var(--dark); min-height: 40px; padding: .45rem .65rem; }
 .workspace-toggle span { font-size: .9rem; }
 .sidebar-scrim { display: none; }

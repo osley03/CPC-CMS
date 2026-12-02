@@ -244,6 +244,18 @@ function App() {
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
   const user = session.data?.user ?? null;
   const available = user ? workspaceModules(user.roles) : [];
+  const noticeSummary = useQuery({
+    queryKey: ['notice-summary', user?.username],
+    queryFn: () => api<{unread: number}>('notices/summary/', undefined),
+    enabled: Boolean(user),
+    refetchInterval: 60_000,
+  });
+  const queueSummary = useQuery({
+    queryKey: ['queue-summary', user?.username],
+    queryFn: () => api<{messages: number; tasks: number; appointments: number; outcomes: number}>('queues/summary/', undefined),
+    enabled: Boolean(user),
+    refetchInterval: 60_000,
+  });
   const navigationGroups = available.reduce<Record<string, typeof available>>((groups, item) => {
     (groups[item.group] ??= []).push(item);
     return groups;
@@ -304,7 +316,9 @@ function App() {
     {showWorkspace && user && <aside className="module-sidebar" id="workspace-sidebar">
       <div className="sidebar-head"><div className="sidebar-identity"><Scale size={20}/><span><span className="sidebar-kicker">ICPCMS workspace</span><p>{workspaceTitle(user.roles)}</p></span></div><button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close workspace menu"><X size={19}/></button></div>
       <nav aria-label="Workspace modules">
-        {Object.entries(navigationGroups).map(([group, items]) => <section className="sidebar-group" key={group}><h2>{group}</h2>{items.map((item, index) => { const Icon = moduleIcons[item.path] ?? FolderOpen; return <NavLink key={item.path + index} to={item.path} end onClick={closeSidebarOnPhone} title={item.label}><Icon size={17}/><span className="nav-label">{item.label}</span></NavLink>; })}</section>)}
+        {Object.entries(navigationGroups).map(([group, items]) => <section className="sidebar-group" key={group}><h2>{group}</h2>{items.map((item, index) => { const Icon = moduleIcons[item.path] ?? FolderOpen;
+          const count = item.path === '/notifications' ? noticeSummary.data?.unread : item.path === '/messages' ? queueSummary.data?.messages : item.path === '/appointments' ? queueSummary.data?.appointments : item.path === '/tasks' ? queueSummary.data?.tasks : item.path === '/outcomes' ? queueSummary.data?.outcomes : 0;
+          return <NavLink key={item.path + index} to={item.path} end onClick={closeSidebarOnPhone} title={item.label}><Icon size={17}/><span className="nav-label">{item.label}</span>{count ? <span className="nav-counter" aria-label={`${count} outstanding`}>{count > 99 ? '99+' : count}</span> : null}</NavLink>; })}</section>)}
       </nav>
       <div className="sidebar-footer">
         <Link className="sidebar-profile" to="/profile" onClick={closeSidebarOnPhone}><span className="profile-initial">{user.username.slice(0, 1).toUpperCase()}</span><span><strong>{user.username}</strong><small>{workspaceTitle(user.roles)}</small></span></Link>

@@ -42,3 +42,12 @@ class NoticeReadAll(APIView):
             return Response(status=401)
         available(request).filter(read_at__isnull=True).update(read_at=timezone.now())
         return Response(status=204)
+
+
+class NoticeSummary(APIView):
+    """A small, permission-scoped count for navigation indicators."""
+
+    def get(self, request):
+        if not request.user.is_authenticated:
+            return Response({"unread": 0})
+        return Response({"unread": available(request).filter(read_at__isnull=True).count()})
