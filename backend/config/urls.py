@@ -61,6 +61,7 @@ urlpatterns = [
     path("api/v1/verification-email/", views.request_link, {"operation": "verify"}),
     path("api/v1/recovery-email/", views.request_link, {"operation": "reset"}),
     path("api/v1/reset/", views.reset_password),
+    path("api/v1/change-password/", views.change_password),
     path("api/v1/reports/operations/", OperationsReport.as_view()),
     path("api/v1/notices/", NoticeList.as_view()),
     path("api/v1/notices/<int:pk>/read/", NoticeRead.as_view()),

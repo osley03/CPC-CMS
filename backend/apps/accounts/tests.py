@@ -48,6 +48,22 @@ class SessionTests(TestCase):
         self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
         self.assertEqual(self.post("login", {**self.credentials, "password": reset["password"]}).status_code, 200)
 
+    def test_signed_in_user_can_change_password_with_current_password(self):
+        self.verify_registration()
+        self.assertEqual(self.post("login", self.credentials).status_code, 200)
+        new_password = "Changed-Profile-!6420"
+        self.assertEqual(self.post("change-password", {
+            "current_password": "incorrect", "new_password": new_password, "confirm_password": new_password,
+        }).status_code, 400)
+        result = self.post("change-password", {
+            "current_password": self.credentials["password"], "new_password": new_password, "confirm_password": new_password,
+        })
+        self.assertEqual(result.status_code, 200, result.content)
+        self.assertIsNotNone(self.browser.get("/api/v1/session/").json()["user"])
+        self.assertEqual(self.post("logout", {}).status_code, 200)
+        self.assertEqual(self.post("login", self.credentials).status_code, 403)
+        self.assertEqual(self.post("login", {**self.credentials, "password": new_password}).status_code, 200)
+
     def test_staff_factor_is_required_once_per_trusted_device(self):
         import pyotp
         from cryptography.fernet import Fernet

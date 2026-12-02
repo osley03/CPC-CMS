@@ -4,7 +4,7 @@ from hmac import compare_digest
 import pyotp
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
@@ -252,6 +252,30 @@ def reset_password(request):
     if initial_password:
         Verification.objects.update_or_create(user=user, defaults={"email": user.email})
     return JsonResponse({"detail": "Password changed. Sign in with your new password."})
+
+
+@require_POST
+def change_password(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"detail": "Sign in before changing your password."}, status=401)
+    try:
+        data = payload(request)
+        current_password = password_value({"password": data.get("current_password", "")})
+        new_password = password_value({"password": data.get("new_password", "")})
+        if data.get("confirm_password") != new_password:
+            raise ValueError
+        if not request.user.check_password(current_password):
+            return JsonResponse({"detail": "Your current password is incorrect."}, status=400)
+        validate_password_strength(new_password)
+        validate_password(new_password, request.user)
+    except ValidationError as error:
+        return JsonResponse({"detail": " ".join(error.messages)}, status=400)
+    except ValueError:
+        return JsonResponse({"detail": "Enter the current password and matching strong new passwords."}, status=400)
+    request.user.set_password(new_password)
+    request.user.save(update_fields=["password"])
+    update_session_auth_hash(request, request.user)
+    return JsonResponse({"detail": "Password changed. Other trusted-device sessions will require a fresh sign-in."})
 
 
 @require_POST

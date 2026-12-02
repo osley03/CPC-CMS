@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { api } from './api';
 
 const provinces = {
@@ -23,6 +24,10 @@ export function AccountProfile({username}: {username: string}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordNotice, setPasswordNotice] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
   const values = profile.data;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,6 +39,18 @@ export function AccountProfile({username}: {username: string}) {
       setSaved(true);
     } catch (err) {setError(err instanceof Error ? err.message : 'Unable to save profile.');}
     finally {setBusy(false);}
+  }
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    setPasswordBusy(true); setPasswordError(''); setPasswordNotice('');
+    try {
+      const result = await api<{detail: string}>('change-password/', values);
+      form.reset();
+      setPasswordNotice(result.detail);
+    } catch (err) { setPasswordError(err instanceof Error ? err.message : 'Unable to change password.'); }
+    finally { setPasswordBusy(false); }
   }
   return <section className="panel narrow">
     <h1>My account</h1>
@@ -51,6 +68,17 @@ export function AccountProfile({username}: {username: string}) {
       <label>Email me about complaint updates <input name="workflow_email" type="checkbox" defaultChecked={values.workflow_email}/></label>
       <button disabled={busy}>Save profile</button>
     </form>}
+    <section className="workflow account-security">
+      <h2>Change password</h2><p>Use a unique password with uppercase, lowercase, a number and a symbol.</p>
+      {passwordError && <p role="alert" className="error">{passwordError}</p>}
+      {passwordNotice && <p role="status">{passwordNotice}</p>}
+      <form onSubmit={changePassword}>
+        <label>Current password <span className="password-input"><input name="current_password" type={showPasswords ? 'text' : 'password'} autoComplete="current-password" required maxLength={256}/><button type="button" className="password-toggle" onClick={() => setShowPasswords(value => !value)} aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}>{showPasswords ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
+        <label>New password <input name="new_password" type={showPasswords ? 'text' : 'password'} autoComplete="new-password" required minLength={8} maxLength={256}/></label>
+        <label>Confirm new password <input name="confirm_password" type={showPasswords ? 'text' : 'password'} autoComplete="new-password" required minLength={8} maxLength={256}/></label>
+        <button disabled={passwordBusy}>{passwordBusy ? 'Changing password…' : 'Change password'}</button>
+      </form>
+    </section>
   </section>;
 }
 
