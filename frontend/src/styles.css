@@ -80,6 +80,10 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .workspace-tabs { border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .4rem; margin: 1.25rem 0; padding-bottom: .7rem; }
 .workspace-tabs button { background: transparent; border: 1px solid transparent; color: var(--navy); min-height: 36px; padding: .35rem .65rem; }
 .workspace-tabs button:hover,.workspace-tabs button.active { background: #e7c786; border-color: #d4b36d; color: #142b45; }
+.health-list { list-style: none; margin: 1rem 0; padding: 0; }
+.health-list li { align-items: center; border-bottom: 1px solid var(--border); display: flex; gap: 1rem; justify-content: space-between; padding: .8rem .15rem; }
+.health-ok,.health-warning { border-radius: 999px; font-size: .82rem; font-weight: 700; padding: .18rem .55rem; }
+.health-ok { background: #dcfce7; color: #166534; }.health-warning { background: #fef3c7; color: #92400e; }
 @media (max-width: 760px) {
   .module-layout,.module-layout.sidebar-closed { display: block; }
   .module-sidebar { box-shadow: 14px 0 32px rgba(11,61,36,.28); height: 100dvh; left: 0; max-width: 19rem; min-height: 100dvh; position: fixed; top: 0; transform: translateX(-105%); width: 84vw; z-index: 20; }

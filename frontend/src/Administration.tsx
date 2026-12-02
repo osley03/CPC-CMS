@@ -6,7 +6,7 @@ type Config = {id: number; name: string; active: boolean; province?: string; gui
 type Account = {id: number; username: string; is_active: boolean; roles: {role: string; province: string}[]};
 type Audit = {id: number; actor: string; action: string; target: string; created_at: string};
 type Page<T> = {results: T[]; next: string | null; previous: string | null};
-const sections = {categories: 'Complaint categories', departments: 'Departments', districts: 'Districts', offices: 'Regional offices', accounts: 'User accounts', audit: 'Administrative audit'};
+const sections = {categories: 'Complaint categories', departments: 'Departments', districts: 'Districts', offices: 'Regional offices', accounts: 'User accounts', audit: 'Administrative audit', health: 'System health'};
 type Section = keyof typeof sections;
 const provinces = {
   harare: 'Harare', bulawayo: 'Bulawayo', manicaland: 'Manicaland', masvingo: 'Masvingo',
@@ -118,6 +118,26 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
   </>;
 }
 
+type Health = {database: {status: string; latency_ms: number | null}; security: {debug: boolean; https_redirect: boolean; totp_configured: boolean; trusted_gateway: boolean}; delivery: {smtp_configured: boolean}; evidence_storage: string};
+
+function SystemHealth() {
+  const health = useQuery({queryKey: ['system-health'], queryFn: () => api<Health>('settings/system-health/', undefined), refetchInterval: 60_000});
+  const check = (label: string, value: boolean) => <li><strong>{label}</strong><span className={value ? 'health-ok' : 'health-warning'}>{value ? 'Configured' : 'Needs attention'}</span></li>;
+  return <section className="workflow">
+    <p>Live readiness checks are refreshed every minute. Configuration values and credentials are never displayed here.</p>
+    {health.isPending && <p role="status">Checking service health…</p>}
+    {health.error && <p role="alert" className="error">{health.error.message}</p>}
+    {health.data && <ul className="health-list">
+      <li><strong>Database</strong><span className={health.data.database.status === 'healthy' ? 'health-ok' : 'health-warning'}>{health.data.database.status}{health.data.database.latency_ms !== null ? ` · ${health.data.database.latency_ms} ms` : ''}</span></li>
+      {check('Production debugging', !health.data.security.debug)}
+      {check('HTTPS redirect', health.data.security.https_redirect)}
+      {check('Administrator authenticator encryption', health.data.security.totp_configured)}
+      {check('Email delivery credentials', health.data.delivery.smtp_configured)}
+      <li><strong>Evidence storage</strong><span>{health.data.evidence_storage}</span></li>
+    </ul>}
+  </section>;
+}
+
 export function Administration({user}: {user: User}) {
   const isAdmin = user.roles.includes('administrator');
   const allowed = (Object.keys(sections) as Section[]).filter(section => {
@@ -132,7 +152,7 @@ export function Administration({user}: {user: User}) {
         {allowed.map(item => <option key={item} value={item}>{sections[item]}</option>)}
       </select></label>
       <h2 className="workflow">{sections[section]}</h2>
-      <SettingsPanel key={section} section={section} user={user}/>
+      {section === 'health' ? <SystemHealth/> : <SettingsPanel key={section} section={section} user={user}/>}
     </> : <p>This workspace requires an administrative or audit role.</p>}
   </section>;
 }

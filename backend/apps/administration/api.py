@@ -1,10 +1,15 @@
+import time
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import filters, mixins, permissions, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.accounts.models import Grant, Role
 from apps.education.api import ContentManager
@@ -178,3 +183,30 @@ class AuditEvents(viewsets.ReadOnlyModelViewSet):
     permission_classes = [Auditor]
     filter_backends = [filters.SearchFilter]
     search_fields = ("action", "target")
+
+
+class SystemHealth(APIView):
+    """Expose operational readiness without exposing secrets or credentials."""
+
+    permission_classes = [SuperAdministrator]
+
+    def get(self, request):
+        started = time.monotonic()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+            database = {"status": "healthy", "latency_ms": round((time.monotonic() - started) * 1000, 1)}
+        except Exception:
+            database = {"status": "unavailable", "latency_ms": None}
+        return Response({
+            "database": database,
+            "security": {
+                "debug": settings.DEBUG,
+                "https_redirect": settings.SECURE_SSL_REDIRECT,
+                "totp_configured": bool(settings.ICPCMS_TOTP_KEY),
+                "trusted_gateway": settings.ICPCMS_TRUST_GATEWAY,
+            },
+            "delivery": {"smtp_configured": bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)},
+            "evidence_storage": settings.STORAGES["evidence"]["BACKEND"].rsplit(".", 1)[-1],
+        })

@@ -8,7 +8,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts import views
 from apps.accounts.profiles import ProfileView
-from apps.administration.api import AuditEvents, Catalogue, Categories, Departments, Districts, ManagedAccounts, Offices
+from apps.administration.api import AuditEvents, Catalogue, Categories, Departments, Districts, ManagedAccounts, Offices, SystemHealth
 from apps.complaints.api import ComplaintViewSet
 from apps.casework.escalations import Escalations
 from apps.notifications.api import NoticeList, NoticeRead, NoticeReadAll, NoticeSummary
@@ -67,6 +67,7 @@ urlpatterns = [
     path("api/v1/notices/read-all/", NoticeReadAll.as_view()),
     path("api/v1/notices/summary/", NoticeSummary.as_view()),
     path("api/v1/queues/<str:queue>/", CaseworkInbox.as_view()),
+    path("api/v1/settings/system-health/", SystemHealth.as_view()),
     path("api/v1/schema/", SpectacularAPIView.as_view()),
     path("api/v1/", include(router.urls)),
 ]
