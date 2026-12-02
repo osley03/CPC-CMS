@@ -42,7 +42,7 @@ def capabilities(complaint, roles):
         for role in roles & STAFF_ACTIONS.keys():
             actions.update(STAFF_ACTIONS[role])
         if Role.CONSUMER in roles:
-            actions.update({Kind.MESSAGE, Kind.RESPONSE})
+            actions.update({Kind.MESSAGE, Kind.RESPONSE, Kind.APPOINTMENT})
     if Role.CONSUMER in roles and complaint.status in CONSUMER_OUTCOMES:
         actions.update({Kind.REMEDY, Kind.REVIEW})
     if Role.CONSUMER in roles and complaint.status in CLOSED:

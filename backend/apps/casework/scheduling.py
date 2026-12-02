@@ -32,9 +32,11 @@ def validate_appointment(complaint, staff_id, start, end, *, omit=None):
 
 
 def schedule_allowed(entry, roles, user):
+    if user.pk == entry.author_id:
+        return True
     if not roles & STAFF_ACTIONS.keys():
         return False
-    return user.pk == entry.author_id or bool(roles & {Role.SUPERVISOR, Role.MANAGER})
+    return bool(roles & {Role.SUPERVISOR, Role.MANAGER})
 
 
 class ScheduleInput(serializers.Serializer):
