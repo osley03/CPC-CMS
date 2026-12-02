@@ -301,6 +301,7 @@ function App() {
         {available.map((item, index) => { const Icon = moduleIcons[item.path] ?? FolderOpen; return <NavLink key={item.path + index} to={item.path} end onClick={closeSidebarOnPhone}><Icon size={17}/><span>{item.label}</span></NavLink>; })}
       </nav>
       <div className="sidebar-footer">
+        <Link className="sidebar-profile" to="/profile" onClick={closeSidebarOnPhone}><span className="profile-initial">{user.username.slice(0, 1).toUpperCase()}</span><span><strong>{user.username}</strong><small>{workspaceTitle(user.roles)}</small></span></Link>
         <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/>My account</Link>
         <button type="button" onClick={signOut}><LogOut size={17}/>Sign out</button>
       </div>
