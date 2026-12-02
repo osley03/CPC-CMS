@@ -141,11 +141,15 @@ function DataBars({title, items}: {title: string; items: {label: string; count: 
 
 function Dashboard({ user }: { user: User }) {
   const isAdministrator = user.roles.includes('administrator');
+  const savedFilterKey = `icpcms-complaint-filter-${user.username}`;
   const today = new Intl.DateTimeFormat('en-ZW', { dateStyle: 'full', timeZone: 'Africa/Harare' }).format(new Date());
   const name = user.username.split('@')[0].replace(/[._-]+/g, ' ');
   const [page, setPage] = useState(1);
   const [analyticsFilters, setAnalyticsFilters] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
+  const [savedFilter, setSavedFilter] = useState<{search: string; reference: string; status: string; ordering: string} | null>(() => {
+    try { return JSON.parse(localStorage.getItem(savedFilterKey) ?? 'null'); } catch { return null; }
+  });
   const search = searchParams.get('search') ?? '';
   const reference = searchParams.get('reference') ?? '';
   const status = searchParams.get('status') ?? '';
@@ -184,8 +188,9 @@ function Dashboard({ user }: { user: User }) {
         <label>Reference <input name="reference" defaultValue={reference} placeholder="Full or partial reference"/></label>
         <label>Status <select name="status" value={status} onChange={event => setSearchParams({search, reference, status: event.target.value, ordering})}><option value="">All statuses</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Sort <select name="ordering" value={ordering} onChange={event => setSearchParams({search, reference, status, ordering: event.target.value})}><option value="-created_at">Newest submitted</option><option value="created_at">Oldest submitted</option><option value="-updated_at">Recently updated</option><option value="subject">Subject A–Z</option><option value="supplier">Supplier A–Z</option><option value="status">Status</option></select></label>
-        <button><Search size={16}/> Search</button>
+        <button><Search size={16}/> Search</button><button type="button" className="secondary-button" onClick={() => { const next = {search, reference, status, ordering}; localStorage.setItem(savedFilterKey, JSON.stringify(next)); setSavedFilter(next); }}>Save filter</button>
       </form>
+      {savedFilter && <p className="hint">Saved filter available. <button type="button" className="link-button" onClick={() => { setSearchParams(savedFilter); setPage(1); }}>Apply saved filter</button> · <button type="button" className="link-button" onClick={() => { localStorage.removeItem(savedFilterKey); setSavedFilter(null); }}>Remove</button></p>}
       <Failure error={list.error}/>
       {list.isPending && <p role="status">Loading complaints…</p>}
       {list.data && (list.data.results.length ? <>
