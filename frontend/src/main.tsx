@@ -134,6 +134,8 @@ function Account({ registration = false, administrator = false }: { registration
 
 function Dashboard({ user }: { user: User }) {
   const isAdministrator = user.roles.includes('administrator');
+  const today = new Intl.DateTimeFormat('en-ZW', { dateStyle: 'full', timeZone: 'Africa/Harare' }).format(new Date());
+  const name = user.username.split('@')[0].replace(/[._-]+/g, ' ');
   const [page, setPage] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get('search') ?? '';
@@ -146,7 +148,7 @@ function Dashboard({ user }: { user: User }) {
   const queue = useQuery({queryKey: ['dashboard-queue', user.username, priorityQueue], queryFn: () => api<{results: {id: number; reference: string; subject: string; kind: string}[]}>('queues/' + priorityQueue + '/')});
   return <section>
     <div className="section-head">
-      <div><p className="eyebrow">{isAdministrator ? 'Administrator portal' : 'Consumer portal'}</p><h1>{isAdministrator ? 'Operational dashboard' : 'My complaint dashboard'}</h1><p>{isAdministrator ? 'Review incoming complaints, assignments, active cases and institutional actions.' : 'Track your complaints, respond to requests and lodge a new complaint when needed.'}</p></div>
+      <div><p className="eyebrow">{isAdministrator ? 'Administrator portal' : 'Consumer portal'} · {today}</p><h1>{isAdministrator ? 'Operational dashboard' : `Welcome back, ${name}`}</h1><p>{isAdministrator ? 'Review incoming complaints, assignments, active cases and institutional actions.' : 'Track your complaints, respond to requests and lodge a new complaint when needed.'}</p></div>
       <div className="actions">{isAdministrator ? <><Link className="button" to="/assisted-intake">Register complaint</Link><Link className="button outline" to="/complaints">View complaints</Link></> : <><Link className="button" to="/complaints/new">Lodge complaint</Link><Link className="button outline" to="/complaints">Track complaints</Link></>}</div>
     </div>
     <Failure error={metrics.error}/>
