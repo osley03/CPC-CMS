@@ -10,7 +10,7 @@ export type Detail = Complaint & {
   timeline: { after: string; public_summary: string; created_at: string; note?: string; actor__username?: string; officer__username?: string }[];
 };
 export type ComplaintPage = { count: number; next: string | null; previous: string | null; results: Complaint[] };
-export type Metrics = { total: number; submitted: number; active: number; closed: number };
+export type Metrics = { total: number; submitted: number; active: number; resolved: number; closed: number; unassigned: number; overdue: number };
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 

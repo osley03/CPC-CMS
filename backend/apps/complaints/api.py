@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
+from django.utils import timezone
 from rest_framework import filters, mixins, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -118,9 +119,14 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
 
     @action(detail=False, methods=["get"])
     def metrics(self, request):
+        now = timezone.now()
         return Response(self.get_queryset().aggregate(
             total=Count("pk"),
             submitted=Count("pk", filter=Q(status=Status.SUBMITTED)),
             active=Count("pk", filter=~Q(status__in=[Status.CLOSED, Status.REJECTED])),
+            resolved=Count("pk", filter=Q(status=Status.VERIFIED)),
             closed=Count("pk", filter=Q(status=Status.CLOSED)),
+            unassigned=Count("pk", filter=Q(officer__isnull=True, status__in=[Status.ACCEPTED, Status.ASSIGNED])),
+            overdue=Count("pk", filter=Q(casework__kind="task", casework__due_at__lt=now,
+                                           casework__completed_at__isnull=True, casework__cancelled_at__isnull=True), distinct=True),
         ))
