@@ -11,6 +11,7 @@ export const modules: { path: string; label: string; roles?: Role[] }[] = [
   { path: '/complaints/new', label: 'Lodge complaint', roles: ['consumer'] },
   { path: '/messages', label: 'Messages' },
   { path: '/appointments', label: 'Appointments' },
+  { path: '/outcomes', label: 'Resolutions & feedback', roles: ['consumer'] },
   { path: '/complaints', label: 'Complaints management', roles: ['administrator'] },
   { path: '/assisted-intake', label: 'Register complaint', roles: ['administrator'] },
   { path: '/tasks', label: 'Tasks & follow-ups', roles: ['administrator'] },

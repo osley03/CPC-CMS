@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
 type QueueEntry = {id: number; reference: string; subject: string; body: string; kind: string; created_at: string; due_at: string | null; end_at: string | null; completed_at: string | null; cancelled_at: string | null; author: string};
-const labels = {messages: 'Messages', tasks: 'Tasks & follow-ups', appointments: 'Appointments & calendar'};
+const labels = {messages: 'Messages', tasks: 'Tasks & follow-ups', appointments: 'Appointments & calendar', outcomes: 'Resolutions & feedback'};
 
 export function WorkQueue({queue, username}: {queue: keyof typeof labels; username: string}) {
   const result = useQuery({queryKey: ['queue', queue, username], queryFn: () => api<{results: QueueEntry[]}>('queues/' + queue + '/')});

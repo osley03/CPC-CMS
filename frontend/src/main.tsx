@@ -46,6 +46,7 @@ const date = (value: string) => new Intl.DateTimeFormat('en-GB', {
 const moduleIcons: Record<string, typeof LayoutDashboard> = {
   '/dashboard': LayoutDashboard, '/complaints': FolderOpen, '/complaints/new': FilePlus,
   '/messages': MessagesSquare, '/appointments': CalendarDays, '/tasks': ListChecks,
+  '/outcomes': ClipboardList,
   '/reports': ChartNoAxesCombined, '/recalls': Bell, '/editorial': BookOpen,
   '/organisations': FolderOpen, '/legal-templates': FileText, '/administration': Settings,
   '/resources': BookOpen, '/notifications': Bell, '/profile': UserRound,
@@ -334,6 +335,7 @@ function App() {
         <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
         <Route path="/messages" element={protect(actor => <WorkQueue queue="messages" username={actor.username}/>)}/>
         <Route path="/appointments" element={protect(actor => <WorkQueue queue="appointments" username={actor.username}/>)}/>
+        <Route path="/outcomes" element={protect(actor => actor.roles.includes('consumer') ? <WorkQueue queue="outcomes" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
         <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>

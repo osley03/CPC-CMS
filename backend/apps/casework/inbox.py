@@ -13,6 +13,7 @@ class CaseworkInbox(APIView):
         "messages": [Entry.Kind.MESSAGE, Entry.Kind.REQUEST, Entry.Kind.RESPONSE],
         "tasks": [Entry.Kind.TASK, Entry.Kind.REQUEST, Entry.Kind.REVIEW, Entry.Kind.REOPEN],
         "appointments": [Entry.Kind.APPOINTMENT],
+        "outcomes": [Entry.Kind.REMEDY, Entry.Kind.REVIEW, Entry.Kind.REOPEN],
     }
 
     def get(self, request, queue):
