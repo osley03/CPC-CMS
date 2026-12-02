@@ -1,7 +1,7 @@
 export type User = { username: string; roles: string[]; permissions: string[] };
 export type Complaint = {
   reference: string; subject: string; supplier: string; description: string;
-  requested_remedy: string; province: string; status: string; created_at: string;
+  requested_remedy: string; province: string; status: string; due_at: string | null; created_at: string;
 };
 export type Detail = Complaint & {
   assigned_administrator: string | null;

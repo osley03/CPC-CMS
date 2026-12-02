@@ -36,8 +36,8 @@ class ComplaintSerializer(serializers.ModelSerializer):
     class Meta:
         model = Complaint
         fields = ["reference", "subject", "supplier", "description", "requested_remedy", "province",
-                  "status", "source", "created_at", "updated_at"]
-        read_only_fields = ["reference", "status", "source", "created_at", "updated_at"]
+                  "status", "source", "due_at", "created_at", "updated_at"]
+        read_only_fields = ["reference", "status", "source", "due_at", "created_at", "updated_at"]
 
     description = serializers.CharField(max_length=12000)
     requested_remedy = serializers.CharField(max_length=4000)
@@ -141,8 +141,9 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
             resolved=Count("pk", filter=Q(status=Status.VERIFIED)),
             closed=Count("pk", filter=Q(status=Status.CLOSED)),
             unassigned=Count("pk", filter=Q(officer__isnull=True, status__in=[Status.ACCEPTED, Status.ASSIGNED])),
-            overdue=Count("pk", filter=Q(casework__kind="task", casework__due_at__lt=now,
-                                           casework__completed_at__isnull=True, casework__cancelled_at__isnull=True), distinct=True),
+            overdue=Count("pk", filter=(Q(due_at__lt=timezone.localdate()) & ~Q(status__in=[Status.CLOSED, Status.REJECTED])) |
+                                           Q(casework__kind="task", casework__due_at__lt=now,
+                                             casework__completed_at__isnull=True, casework__cancelled_at__isnull=True), distinct=True),
         ))
 
     @action(detail=False, methods=["get"])

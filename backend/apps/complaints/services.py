@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
+from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import Role
@@ -47,6 +50,14 @@ def allowed_actions(user, complaint):
 
 @transaction.atomic
 def submit(user, values, *, actor=None):
+    details = values.get("submission_details") or {}
+    category_name = details.get("category") if isinstance(details, dict) else None
+    if category_name:
+        # Import here to keep complaint submission independent of administration app loading.
+        from apps.administration.models import Category
+        target_days = Category.objects.filter(name=category_name, active=True).values_list("suggested_days", flat=True).first()
+        if target_days is not None:
+            values["due_at"] = timezone.localdate() + timedelta(days=target_days)
     complaint = Complaint.objects.create(consumer=user, **values)
     event = WorkflowEvent.objects.create(complaint=complaint, actor=actor or user, after=complaint.status)
     record_workflow(event)

@@ -32,6 +32,7 @@ class Complaint(models.Model):
         ("web", "Web"), ("walk_in", "Walk-in"), ("telephone", "Telephone"), ("email", "Email"),
     ])
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.SUBMITTED)
+    due_at = models.DateField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
