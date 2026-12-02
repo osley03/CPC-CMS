@@ -83,7 +83,7 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
         officers = []
         if Status.ASSIGNED in actions:
             officers = list(get_user_model().objects.filter(
-                is_active=True, grants__role=Role.OFFICER, grants__province=complaint.province
+                is_active=True, grants__role=Role.ADMIN
             ).order_by("username").values("id", "username"))
         case_access = case_roles(request.user, complaint)
         staff_reader = bool(case_access & STAFF_ACTIONS.keys())

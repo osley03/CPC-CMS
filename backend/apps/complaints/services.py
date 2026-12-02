@@ -65,10 +65,10 @@ def transition(user, reference, target, note="", officer=None, public_summary=""
         raise ValidationError({"note": "Record the reason, remedy, verification or outcome."})
     if target == Status.ASSIGNED:
         candidate = get_user_model().objects.filter(
-            pk=officer, is_active=True, grants__role=Role.OFFICER, grants__province=complaint.province
+            pk=officer, is_active=True, grants__role=Role.ADMIN
         ).first()
         if candidate is None:
-            raise ValidationError({"officer": "Select an active officer in this province."})
+            raise ValidationError({"officer": "Select an active Administrator."})
         complaint.officer = candidate
     elif officer is not None:
         raise ValidationError({"officer": "Officer is only accepted during assignment."})

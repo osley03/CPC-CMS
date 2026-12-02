@@ -123,6 +123,7 @@ function Account({ registration = false }: { registration?: boolean }) {
 }
 
 function Dashboard({ user }: { user: User }) {
+  const isAdministrator = user.roles.includes('administrator');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [reference, setReference] = useState('');
@@ -132,12 +133,12 @@ function Dashboard({ user }: { user: User }) {
   const metrics = useQuery({ queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/') });
   return <section>
     <div className="section-head">
-      <div><p className="eyebrow">Complaint workspace</p><h1>{user.roles.includes('consumer') ? 'My complaints' : 'Complaints inbox'}</h1></div>
-      {user.roles.includes('consumer') && <Link className="button" to="/complaints/new">Lodge a complaint</Link>}
+      <div><p className="eyebrow">{isAdministrator ? 'Administrator portal' : 'Consumer portal'}</p><h1>{isAdministrator ? 'Operational dashboard' : 'My complaint dashboard'}</h1><p>{isAdministrator ? 'Review incoming complaints, assignments, active cases and institutional actions.' : 'Track your complaints, respond to requests and lodge a new complaint when needed.'}</p></div>
+      <div className="actions">{isAdministrator ? <><Link className="button" to="/assisted-intake">Register complaint</Link><Link className="button outline" to="/complaints">View complaints</Link></> : <><Link className="button" to="/complaints/new">Lodge complaint</Link><Link className="button outline" to="/complaints">Track complaints</Link></>}</div>
     </div>
     <Failure error={metrics.error}/>
     {metrics.isPending && <p role="status">Loading summary…</p>}
-    {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <div className="panel" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>}
+    {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <Link className="panel metric-link" key={label} to={label === 'submitted' ? '/complaints?status=submitted' : label === 'closed' ? '/complaints?status=closed' : '/complaints'}><span>{label.replace(/^./, character => character.toUpperCase())}</span><strong>{value}</strong></Link>)}</div>}
     <div className="panel">
       <form className="filters" onSubmit={event => {
         event.preventDefault();
