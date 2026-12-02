@@ -1,16 +1,12 @@
 from django.db import migrations
 
 
-LEGACY_STAFF_ROLES = {
-    "intake", "officer", "investigator", "mediator", "supervisor", "manager",
-    "legal", "compliance", "executive", "supplier", "stakeholder", "auditor",
-    "super_admin",
-}
-
-
 def consolidate_staff_roles(apps, schema_editor):
     Grant = apps.get_model("accounts", "Grant")
-    for grant in Grant.objects.filter(role__in=LEGACY_STAFF_ROLES).iterator():
+    # Only the existing protected Super Administrator accounts become Administrators.
+    # Other legacy staff grants remain intact for explicit review; this avoids
+    # automatically expanding privileged access during consolidation.
+    for grant in Grant.objects.filter(role="super_admin").iterator():
         if Grant.objects.filter(user_id=grant.user_id, role="administrator", province="").exists():
             grant.delete()
             continue
