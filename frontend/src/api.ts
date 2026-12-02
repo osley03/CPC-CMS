@@ -1,4 +1,4 @@
-export type User = { username: string; roles: string[] };
+export type User = { username: string; roles: string[]; permissions: string[] };
 export type Complaint = {
   reference: string; subject: string; supplier: string; description: string;
   requested_remedy: string; province: string; status: string; created_at: string;

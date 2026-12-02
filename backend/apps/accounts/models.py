@@ -70,3 +70,17 @@ class ConsumerProfile(models.Model):
     preferred_contact = models.CharField(max_length=7, choices=[("email", "Email"), ("phone", "Telephone")], default="email")
     workflow_email = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+ADMINISTRATOR_CAPABILITIES = (
+    "complaint_operations", "investigation", "mediation", "legal", "compliance",
+    "reporting", "registry", "content", "configuration", "audit",
+)
+
+
+class AdministratorProfile(models.Model):
+    """Fine-grained permissions for an account in the shared Administrator portal."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="administrator_profile")
+    permissions = models.JSONField(default=list)
+    updated_at = models.DateTimeField(auto_now=True)

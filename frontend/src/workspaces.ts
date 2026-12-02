@@ -5,7 +5,7 @@ export const roles = {
 
 type Role = keyof typeof roles;
 
-export const modules: { path: string; label: string; group: string; roles?: Role[] }[] = [
+export const modules: { path: string; label: string; group: string; roles?: Role[]; capability?: string }[] = [
   { path: '/dashboard', label: 'Dashboard', group: 'Main' },
   { path: '/complaints/new', label: 'Lodge complaint', group: 'Main', roles: ['consumer'] },
   { path: '/complaints', label: 'My complaints', group: 'Main', roles: ['consumer'] },
@@ -15,18 +15,19 @@ export const modules: { path: string; label: string; group: string; roles?: Role
   { path: '/messages', label: 'Messages', group: 'Communication' },
   { path: '/appointments', label: 'Appointments', group: 'Communication' },
   { path: '/outcomes', label: 'Resolutions & feedback', group: 'Communication', roles: ['consumer'] },
-  { path: '/reports', label: 'Reports & analytics', group: 'Institutional oversight', roles: ['administrator'] },
-  { path: '/recalls', label: 'Public notices & alerts', group: 'Institutional oversight', roles: ['administrator'] },
-  { path: '/editorial', label: 'Content management', group: 'Institutional oversight', roles: ['administrator'] },
-  { path: '/organisations', label: 'Supplier registry', group: 'Institutional oversight', roles: ['administrator'] },
-  { path: '/legal-templates', label: 'Document templates', group: 'Administration', roles: ['administrator'] },
-  { path: '/administration', label: 'System settings', group: 'Administration', roles: ['administrator'] },
+  { path: '/reports', label: 'Reports & analytics', group: 'Institutional oversight', roles: ['administrator'], capability: 'reporting' },
+  { path: '/recalls', label: 'Public notices & alerts', group: 'Institutional oversight', roles: ['administrator'], capability: 'compliance' },
+  { path: '/editorial', label: 'Content management', group: 'Institutional oversight', roles: ['administrator'], capability: 'content' },
+  { path: '/organisations', label: 'Supplier registry', group: 'Institutional oversight', roles: ['administrator'], capability: 'registry' },
+  { path: '/legal-templates', label: 'Document templates', group: 'Administration', roles: ['administrator'], capability: 'legal' },
+  { path: '/administration', label: 'System settings', group: 'Administration', roles: ['administrator'], capability: 'configuration' },
   { path: '/resources', label: 'Consumer resources', group: 'Resources' },
   { path: '/notifications', label: 'Notifications', group: 'Resources' },
 ];
 
-export function workspaceModules(grants: string[]) {
-  return modules.filter(module => !module.roles || module.roles.some(role => grants.includes(role)));
+export function workspaceModules(grants: string[], permissions: string[] = []) {
+  return modules.filter(module => (!module.roles || module.roles.some(role => grants.includes(role))) &&
+    (!module.capability || !grants.includes('administrator') || permissions.includes(module.capability)));
 }
 
 export function workspaceHome(grants: string[]) {

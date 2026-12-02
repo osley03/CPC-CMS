@@ -270,7 +270,7 @@ function App() {
   });
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
   const user = session.data?.user ?? null;
-  const available = user ? workspaceModules(user.roles) : [];
+  const available = user ? workspaceModules(user.roles, user.permissions) : [];
   const noticeSummary = useQuery({
     queryKey: ['notice-summary', user?.username],
     queryFn: () => api<{unread: number}>('notices/summary/', undefined),

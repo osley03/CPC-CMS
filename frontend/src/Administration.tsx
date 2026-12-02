@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type User } from './api';
 
 type Config = {id: number; name: string; active: boolean; province?: string; guidance?: string; priority?: string; suggested_days?: number | null; department?: number | null; address?: string; district?: number};
-type Account = {id: number; username: string; is_active: boolean; roles: {role: string; province: string}[]};
+type Account = {id: number; username: string; is_active: boolean; roles: {role: string; province: string}[]; permissions: string[]};
 type Audit = {id: number; actor: string; action: string; target: string; created_at: string};
 type Page<T> = {results: T[]; next: string | null; previous: string | null};
 const sections = {categories: 'Complaint categories', departments: 'Departments', districts: 'Districts', offices: 'Regional offices', accounts: 'User accounts', audit: 'Administrative audit', health: 'System health'};
@@ -14,6 +14,10 @@ const provinces = {
   'mash-west': 'Mashonaland West', 'mat-north': 'Matabeleland North', 'mat-south': 'Matabeleland South',
 };
 const assignableRoles = [['consumer', 'Consumer']] as const;
+const administratorCapabilities = [
+  ['complaint_operations', 'Complaint operations'], ['investigation', 'Investigation'], ['mediation', 'Mediation'], ['legal', 'Legal assessment'], ['compliance', 'Compliance verification'],
+  ['reporting', 'Reporting'], ['registry', 'Supplier registry'], ['content', 'Public content'], ['configuration', 'System configuration'], ['audit', 'Audit access'],
+] as const;
 
 function AccountAccess({ account, save, busy }: {account: Account; save: (endpoint: string, values: Record<string, unknown>, method: 'POST' | 'PATCH') => Promise<boolean>; busy: boolean}) {
   const current = account.roles[0];
@@ -31,6 +35,17 @@ function AccountAccess({ account, save, busy }: {account: Account; save: (endpoi
       <button disabled={busy}>Save account access</button>
     </form>
   </details>;
+}
+
+function AdministratorPermissions({account, save, busy}: {account: Account; save: (endpoint: string, values: Record<string, unknown>, method: 'POST' | 'PATCH') => Promise<boolean>; busy: boolean}) {
+  return <details><summary>Administrator permissions</summary><form onSubmit={async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    await save('settings/accounts/' + account.id + '/permissions/', {permissions: form.getAll('permissions')}, 'POST');
+  }}><p className="hint">Permissions take effect on the administrator’s next request. Keep at least one account with configuration access.</p>
+    {administratorCapabilities.map(([value, label]) => <label key={value}>{label}<input name="permissions" type="checkbox" value={value} defaultChecked={account.permissions.includes(value)}/></label>)}
+    <button disabled={busy}>Save administrator permissions</button>
+  </form></details>;
 }
 
 function SettingsPanel({user, section}: {user: User; section: Section}) {
@@ -65,10 +80,11 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
         {'name' in row && <><strong>{row.name}</strong><p>{row.active ? 'Active' : 'Inactive'}{row.province && ' · ' + row.province}</p>
           <button type="button" onClick={() => setEditing(row)}>Edit {row.name}</button></>}
         {'username' in row && <><strong>{row.username}</strong><p>{row.is_active ? 'Active' : 'Suspended'} · {row.roles.map(item => [item.role, item.province].filter(Boolean).join(' / ')).join(', ')}</p>
-          {row.username !== user.username && !row.roles.some(item => item.role === 'super_admin') && (
+          {row.username !== user.username && !row.roles.some(item => item.role === 'administrator') && (
             <AccountAccess account={row} save={save} busy={busy}/>
           )}
-          {row.username !== user.username && !row.roles.some(item => item.role === 'super_admin') && <details><summary>{row.is_active ? 'Suspend account' : 'Reactivate account'}</summary>
+          {row.username !== user.username && row.roles.some(item => item.role === 'administrator') && <AdministratorPermissions account={row} save={save} busy={busy}/>}
+          {row.username !== user.username && !row.roles.some(item => item.role === 'administrator') && <details><summary>{row.is_active ? 'Suspend account' : 'Reactivate account'}</summary>
             <form onSubmit={async event => {
               event.preventDefault();
               const form = event.currentTarget;

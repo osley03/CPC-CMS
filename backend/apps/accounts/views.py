@@ -17,7 +17,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .actions import confirm_email, find_user, send_account_link, verified
-from .models import Grant, Role, TotpFactor, Verification
+from .access import administrator_permissions
+from .models import ADMINISTRATOR_CAPABILITIES, AdministratorProfile, Grant, Role, TotpFactor, Verification
 from .security import cipher, quota_allows, verify_totp
 
 User = get_user_model()
@@ -28,7 +29,11 @@ TRUSTED_DEVICE_AGE = 30 * 24 * 60 * 60
 def identity(user):
     if not user.is_authenticated:
         return None
-    return {"username": user.username, "roles": list(user.grants.values_list("role", flat=True).distinct())}
+    return {
+        "username": user.username,
+        "roles": list(user.grants.values_list("role", flat=True).distinct()),
+        "permissions": sorted(administrator_permissions(user)),
+    }
 
 
 @ensure_csrf_cookie
@@ -190,6 +195,7 @@ def initialize_super_admin(request):
         secret = pyotp.random_base32()
         user = User.objects.create_user(username=email, email=email, password=password)
         Grant.objects.create(user=user, role=Role.ADMIN)
+        AdministratorProfile.objects.create(user=user, permissions=list(ADMINISTRATOR_CAPABILITIES))
         Verification.objects.create(user=user, email=email)
         TotpFactor.objects.create(user=user, encrypted_secret=cipher().encrypt(secret.encode("ascii")).decode("ascii"))
     except ValidationError as error:

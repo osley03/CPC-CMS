@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import Province, Role
+from apps.accounts.access import has_administrator_permission
 from apps.casework.models import Entry, Survey
 from apps.complaints.models import Complaint, Status
 from .downloads import export
@@ -34,7 +35,8 @@ class Filters(serializers.Serializer):
 class OperationsReport(APIView):
     def get(self, request):
         grants = request.user.grants.all()
-        nationwide = grants.filter(role__in=[Role.EXECUTIVE, Role.ADMIN]).exists()
+        nationwide = (has_administrator_permission(request.user, "reporting") or
+                      grants.filter(role=Role.EXECUTIVE).exists())
         provinces = list(grants.filter(role__in=[Role.MANAGER, Role.SUPERVISOR]).exclude(
             province="",
         ).values_list("province", flat=True))

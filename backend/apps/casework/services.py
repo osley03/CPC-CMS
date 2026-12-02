@@ -1,6 +1,7 @@
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import Role
+from apps.accounts.access import administrator_permissions
 from apps.complaints.models import Status
 from .models import Entry
 
@@ -24,7 +25,19 @@ STAFF_ACTIONS = {
 
 def case_roles(user, complaint):
     if user.grants.filter(role=Role.ADMIN).exists():
-        return set(STAFF_ACTIONS.keys())
+        permissions = administrator_permissions(user)
+        roles = set()
+        if "complaint_operations" in permissions:
+            roles.update({Role.INTAKE, Role.OFFICER, Role.SUPERVISOR, Role.MANAGER})
+        if "investigation" in permissions:
+            roles.add(Role.INVESTIGATOR)
+        if "mediation" in permissions:
+            roles.add(Role.MEDIATOR)
+        if "legal" in permissions:
+            roles.add(Role.LEGAL)
+        if "compliance" in permissions:
+            roles.add(Role.COMPLIANCE)
+        return roles
     roles = set(user.grants.filter(province=complaint.province).values_list("role", flat=True)) & STAFF_ACTIONS.keys()
     specialist_roles = {Role.INVESTIGATOR, Role.MEDIATOR, Role.LEGAL}
     assigned = set(complaint.specialists.filter(user=user).values_list("role", flat=True))

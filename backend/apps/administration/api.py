@@ -11,7 +11,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Grant, Role
+from apps.accounts.access import has_administrator_permission
+from apps.accounts.models import ADMINISTRATOR_CAPABILITIES, AdministratorProfile, Grant, Role
 from apps.education.api import ContentManager
 from .models import AdministrativeEvent, Category, Department, District, RegionalOffice
 
@@ -93,18 +94,27 @@ class Offices(SettingsStore):
 
 class UserSerializer(serializers.ModelSerializer):
     roles = serializers.SerializerMethodField()
+    permissions = serializers.SerializerMethodField()
 
     def get_roles(self, user):
         return [{"role": grant.role, "province": grant.province} for grant in user.grants.all()]
 
+    def get_permissions(self, user):
+        if not user.grants.filter(role=Role.ADMIN).exists():
+            return []
+        try:
+            return user.administrator_profile.permissions
+        except AdministratorProfile.DoesNotExist:
+            return list(ADMINISTRATOR_CAPABILITIES)
+
     class Meta:
         model = User
-        fields = ("id", "username", "is_active", "roles")
+        fields = ("id", "username", "is_active", "roles", "permissions")
 
 
 class SuperAdministrator(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.grants.filter(role=Role.ADMIN).exists()
+        return has_administrator_permission(request.user, "configuration")
 
 
 class AccountChange(serializers.Serializer):
@@ -119,8 +129,12 @@ class AccountAccess(serializers.Serializer):
     role = serializers.ChoiceField(choices=[(Role.CONSUMER, "Consumer")])
 
 
+class AdministratorPermissions(serializers.Serializer):
+    permissions = serializers.ListField(child=serializers.ChoiceField(choices=ADMINISTRATOR_CAPABILITIES), allow_empty=True)
+
+
 class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
-    queryset = User.objects.all().prefetch_related("grants").order_by("username")
+    queryset = User.objects.all().prefetch_related("grants").select_related("administrator_profile").order_by("username")
     serializer_class = UserSerializer
     permission_classes = [SuperAdministrator]
     filter_backends = [filters.SearchFilter]
@@ -163,10 +177,25 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
             )
         return Response(UserSerializer(user).data)
 
+    @action(detail=True, methods=["post"])
+    def permissions(self, request, pk=None):
+        data = AdministratorPermissions(data=request.data)
+        data.is_valid(raise_exception=True)
+        with transaction.atomic():
+            user = get_object_or_404(User.objects.select_for_update(), pk=self.get_object().pk)
+            if user == request.user or not user.grants.filter(role=Role.ADMIN).exists():
+                raise ValidationError("Only another Administrator account can receive a permission profile.")
+            profile, _ = AdministratorProfile.objects.update_or_create(
+                user=user, defaults={"permissions": data.validated_data["permissions"]},
+            )
+            AdministrativeEvent.objects.create(actor=request.user, target=f"administrator:{user.pk}", action="set_permissions",
+                                               changes={"permissions": profile.permissions})
+        return Response(UserSerializer(user).data)
+
 
 class Auditor(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.grants.filter(role=Role.ADMIN).exists()
+        return has_administrator_permission(request.user, "audit")
 
 
 class AuditSerializer(serializers.ModelSerializer):
