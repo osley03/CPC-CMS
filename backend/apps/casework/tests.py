@@ -86,6 +86,17 @@ class CaseworkTests(TestCase):
         self.assertEqual(self.client.post(cancellation, {"operation": "cancel", "reason": "Reschedule needed"}).status_code, 204)
         self.assertEqual(self.add(Entry.Kind.APPOINTMENT, due_at=start.isoformat(), end_at=end.isoformat()).status_code, 201)
 
+    def test_consumer_can_request_and_cancel_own_appointment(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        self.client.force_authenticate(self.consumer)
+        start = timezone.now() + timedelta(days=2)
+        appointment = self.add(Entry.Kind.APPOINTMENT, due_at=start.isoformat(), end_at=(start + timedelta(hours=1)).isoformat())
+        self.assertEqual(appointment.status_code, 201, appointment.data)
+        endpoint = self.base + f"activity/{appointment.data['id']}/schedule/"
+        self.assertEqual(self.client.post(endpoint, {"operation": "cancel", "reason": "Unavailable"}).status_code, 204)
+
     def test_intake_assessment_is_private_and_only_intake_can_record(self):
         endpoint = self.base + "assessments/"
         payload = {"jurisdiction": "in_scope", "eligibility": "eligible", "risk": "urgent",
