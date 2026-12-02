@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useLocation, useNavigate, useSearchParams, NavLink } from 'react-router-dom';
-import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ClipboardList, Eye, EyeOff, FilePlus, FileText, FolderOpen, LayoutDashboard, ListChecks, LogOut, Menu, MessagesSquare, PanelLeftClose, Scale, Search, Settings, ShieldCheck, UserRound, X } from 'lucide-react';
+import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronDown, ClipboardList, Eye, EyeOff, FilePlus, FileText, FolderOpen, LayoutDashboard, ListChecks, LogOut, Menu, MessagesSquare, PanelLeftClose, Scale, Search, Settings, ShieldCheck, UserRound, X } from 'lucide-react';
 
 import { api, type Complaint, type ComplaintPage, type Detail, type Metrics, type User } from './api';
 import './styles.css';
@@ -265,6 +265,9 @@ function App() {
   const navigate = useNavigate();
   const [signOutError, setSignOutError] = useState<unknown>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('icpcms-sidebar') === 'open');
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('icpcms-sidebar-groups') ?? '[]'); } catch { return []; }
+  });
   const session = useQuery({ queryKey: sessionKey, queryFn: () => api<{user: User | null}>('session/'), staleTime: 60000 });
   const user = session.data?.user ?? null;
   const available = user ? workspaceModules(user.roles) : [];
@@ -290,6 +293,7 @@ function App() {
   const current = workspacePath(pathname);
   const showWorkspace = Boolean(user && available.some(item => item.path === current));
   useEffect(() => { localStorage.setItem('icpcms-sidebar', sidebarOpen ? 'open' : 'closed'); }, [sidebarOpen]);
+  useEffect(() => { localStorage.setItem('icpcms-sidebar-groups', JSON.stringify(collapsedGroups)); }, [collapsedGroups]);
   useEffect(() => {
     if (!user) return;
     let ended = false;
@@ -340,7 +344,7 @@ function App() {
     {showWorkspace && user && <aside className="module-sidebar" id="workspace-sidebar">
       <div className="sidebar-head"><div className="sidebar-identity"><Scale size={20}/><span><span className="sidebar-kicker">ICPCMS workspace</span><p>{workspaceTitle(user.roles)}</p></span></div><button type="button" className="sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close workspace menu"><X size={19}/></button></div>
       <nav aria-label="Workspace modules">
-        {Object.entries(navigationGroups).map(([group, items]) => <section className="sidebar-group" key={group}><h2>{group}</h2>{items.map((item, index) => { const Icon = moduleIcons[item.path] ?? FolderOpen;
+        {Object.entries(navigationGroups).map(([group, items]) => <section className={`sidebar-group ${collapsedGroups.includes(group) ? 'is-collapsed' : ''}`} key={group}><button type="button" className="sidebar-group-toggle" onClick={() => setCollapsedGroups(current => current.includes(group) ? current.filter(value => value !== group) : [...current, group])} aria-expanded={!collapsedGroups.includes(group)}><span>{group}</span><ChevronDown size={15}/></button>{items.map((item, index) => { const Icon = moduleIcons[item.path] ?? FolderOpen;
           const count = item.path === '/notifications' ? noticeSummary.data?.unread : item.path === '/messages' ? queueSummary.data?.messages : item.path === '/appointments' ? queueSummary.data?.appointments : item.path === '/tasks' ? queueSummary.data?.tasks : item.path === '/outcomes' ? queueSummary.data?.outcomes : 0;
           return <NavLink key={item.path + index} to={item.path} end onClick={closeSidebarOnPhone} title={item.label}><Icon size={17}/><span className="nav-label">{item.label}</span>{count ? <span className="nav-counter" aria-label={`${count} outstanding`}>{count > 99 ? '99+' : count}</span> : null}</NavLink>; })}</section>)}
       </nav>
