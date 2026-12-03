@@ -52,10 +52,14 @@ class CaseworkInbox(APIView):
                              Entry.Kind.REOPEN]) |
                 Q(kind=Entry.Kind.TASK, completed_at__isnull=True)
             )
-            return Response({
+            summary = {
                 name: open_entries.filter(kind__in=kinds).count()
                 for name, kinds in self.kind_groups.items()
-            })
+            }
+            summary["messages"] = open_entries.filter(
+                kind__in=self.kind_groups["messages"], consumer_visible=True,
+            ).exclude(author=request.user).exclude(receipts__user=request.user).distinct().count()
+            return Response(summary)
         kinds = self.kind_groups.get(queue)
         if kinds is None:
             return Response({"detail": "Unknown work queue."}, status=404)

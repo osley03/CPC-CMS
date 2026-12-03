@@ -40,8 +40,10 @@ class CaseworkTests(TestCase):
         request_id = result.data["id"]
         self.client.force_authenticate(self.consumer)
         self.assertEqual(self.client.get(self.base + "activity/").data["unread"], 1)
+        self.assertEqual(self.client.get("/api/v1/queues/summary/").data["messages"], 1)
         self.assertEqual(self.client.post(self.base + "activity-read/", {"entry": request_id}).status_code, 204)
         self.assertEqual(self.client.get(self.base + "activity/").data["unread"], 0)
+        self.assertEqual(self.client.get("/api/v1/queues/summary/").data["messages"], 0)
         self.assertEqual(self.add(Entry.Kind.RESPONSE, reply_to=request_id).status_code, 201)
         self.assertEqual(self.add(Entry.Kind.RESPONSE, reply_to=request_id).status_code, 400)
         self.assertEqual(self.client.get(self.base + "activity/").data["open_requests"], [])
