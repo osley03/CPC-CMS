@@ -1,9 +1,11 @@
 from datetime import timedelta
 from zoneinfo import ZoneInfo
+import csv
 
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import filters, mixins, serializers, viewsets
@@ -13,6 +15,7 @@ from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema
 
 from apps.accounts.models import Role
+from apps.accounts.access import has_administrator_permission
 from apps.ai_assistant.api import ADVISORS, AdviceActions
 from apps.casework.api import CaseworkActions
 from apps.casework.assessment import AssessmentActions
@@ -67,7 +70,7 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
         return visible_to(self.request.user)
 
     def filter_queryset(self, queryset):
-        if self.action != "list":
+        if self.action not in {"list", "export"}:
             return queryset
         status = self.request.query_params.get("status")
         if status:
@@ -146,6 +149,21 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
                                            Q(casework__kind="task", casework__due_at__lt=now,
                                              casework__completed_at__isnull=True, casework__cancelled_at__isnull=True), distinct=True),
         ))
+
+    @action(detail=False, methods=["get"])
+    def export(self, request):
+        if not has_administrator_permission(request.user, "complaint_operations"):
+            raise PermissionDenied()
+        rows = self.filter_queryset(self.get_queryset()).select_related("consumer", "officer")[:10_000]
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="icpcms-complaints.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["Reference", "Subject", "Consumer", "Supplier", "Province", "Assigned administrator", "Status", "Target date", "Submitted", "Last updated"])
+        for complaint in rows:
+            writer.writerow([complaint.reference, complaint.subject, complaint.consumer.username, complaint.supplier, complaint.province,
+                             complaint.officer.username if complaint.officer_id else "", complaint.status, complaint.due_at or "",
+                             complaint.created_at.isoformat(), complaint.updated_at.isoformat()])
+        return response
 
     @action(detail=False, methods=["get"])
     def dashboard(self, request):
