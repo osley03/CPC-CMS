@@ -27,6 +27,7 @@ from apps.mediation.api import MediationActions
 from .acknowledgement import AcknowledgementActions
 from .drafts import DraftActions
 from .management_api import ManagementActions
+from .conflicts import ConflictActions
 from .intake import IntakeActions
 from .models import Complaint, Status
 from .services import allowed_actions, submit, transition, visible_to
@@ -53,7 +54,7 @@ class TransitionSerializer(serializers.Serializer):
     public_summary = serializers.CharField(max_length=4000, required=False, allow_blank=True)
 
 
-class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions, LegalActions, SchedulingActions, AdviceActions, AcknowledgementActions, IntakeActions, RemedyActions, ManagementActions, StaffDisclosureActions, DraftActions, EvidenceActions, CaseworkActions, mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions, LegalActions, SchedulingActions, AdviceActions, AcknowledgementActions, IntakeActions, RemedyActions, ManagementActions, ConflictActions, StaffDisclosureActions, DraftActions, EvidenceActions, CaseworkActions, mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     serializer_class = ComplaintSerializer
     lookup_field = "reference"
     lookup_value_regex = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"

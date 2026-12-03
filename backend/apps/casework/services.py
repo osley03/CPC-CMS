@@ -2,7 +2,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import Role
 from apps.accounts.access import administrator_permissions
-from apps.complaints.models import Status
+from apps.complaints.models import ConflictDeclaration, Status
 from .models import Entry
 
 Kind = Entry.Kind
@@ -24,6 +24,8 @@ STAFF_ACTIONS = {
 
 
 def case_roles(user, complaint):
+    if ConflictDeclaration.objects.filter(complaint=complaint, administrator=user, recused_at__isnull=False).exists():
+        return set()
     if user.grants.filter(role=Role.ADMIN).exists():
         permissions = administrator_permissions(user)
         roles = set()

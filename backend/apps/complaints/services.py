@@ -10,7 +10,7 @@ from apps.accounts.models import Role
 from apps.casework.models import Remedy
 from apps.notifications.services import record_workflow
 
-from .models import Complaint, SpecialistAssignment, Status, WorkflowEvent
+from .models import Complaint, ConflictDeclaration, SpecialistAssignment, Status, WorkflowEvent
 
 TRANSITIONS = {
     Status.SUBMITTED: {Status.ACCEPTED: Role.INTAKE, Status.REJECTED: Role.INTAKE},
@@ -40,6 +40,8 @@ def visible_to(user):
 
 
 def allowed_actions(user, complaint):
+    if ConflictDeclaration.objects.filter(complaint=complaint, administrator=user, recused_at__isnull=False).exists():
+        return []
     roles = set(user.grants.filter(province=complaint.province).values_list("role", flat=True))
     if user.grants.filter(role=Role.ADMIN).exists():
         return list(TRANSITIONS.get(complaint.status, {}))

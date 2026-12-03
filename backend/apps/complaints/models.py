@@ -94,6 +94,19 @@ class CaseControlEvent(models.Model):
     class Meta:
         ordering = ("-created_at", "-pk")
 
+
+class ConflictDeclaration(models.Model):
+    complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT, related_name="conflicts")
+    administrator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    details = models.TextField()
+    recused_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [models.UniqueConstraint(fields=["complaint", "administrator"], name="one_conflict_declaration_per_administrator")]
+
 class AcknowledgementDownload(models.Model):
     complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
