@@ -4,7 +4,7 @@ import { api, type User } from './api';
 
 type Config = {id: number; name: string; active: boolean; province?: string; guidance?: string; priority?: string; suggested_days?: number | null; department?: number | null; address?: string; district?: number};
 type Account = {id: number; username: string; is_active: boolean; roles: {role: string; province: string}[]; permissions: string[]};
-type Audit = {id: number; actor: string; action: string; target: string; created_at: string};
+type Audit = {id: number; actor: string; action: string; target: string; changes: Record<string, unknown>; created_at: string};
 type Page<T> = {results: T[]; next: string | null; previous: string | null};
 const sections = {categories: 'Complaint categories', departments: 'Departments', districts: 'Districts', offices: 'Regional offices', accounts: 'User accounts', audit: 'Administrative audit', health: 'System health'};
 type Section = keyof typeof sections;
@@ -50,13 +50,14 @@ function AdministratorPermissions({account, save, busy}: {account: Account; save
 
 function SettingsPanel({user, section}: {user: User; section: Section}) {
   const [page, setPage] = useState(1);
+  const [auditSearch, setAuditSearch] = useState('');
   const [editing, setEditing] = useState<Config | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const client = useQueryClient();
   const key = ['settings', user.username];
   const path = 'settings/' + section + '/';
-  const records = useQuery({queryKey: [...key, section, page], queryFn: () => api<Page<Config | Account | Audit>>(path + '?page=' + page)});
+  const records = useQuery({queryKey: [...key, section, page, auditSearch], queryFn: () => api<Page<Config | Account | Audit>>(path + '?page=' + page + (section === 'audit' && auditSearch ? '&search=' + encodeURIComponent(auditSearch) : ''))});
   const districts = useQuery({queryKey: [...key, 'districts', 1], queryFn: () => api<Page<Config>>('settings/districts/'), enabled: section === 'offices'});
   const departments = useQuery({queryKey: [...key, 'departments', 1], queryFn: () => api<Page<Config>>('settings/departments/'), enabled: section === 'categories'});
   const editingSettings = section !== 'accounts' && section !== 'audit';
@@ -75,6 +76,7 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
   return <>
     {(records.error || error) && <p role="alert" className="error">{records.error?.message || error}</p>}
     {records.isPending && <p role="status">Loading records…</p>}
+    {section === 'audit' && <form className="filters" onSubmit={event => { event.preventDefault(); setAuditSearch(String(new FormData(event.currentTarget).get('search') ?? '')); setPage(1); }}><label>Search audit history <input name="search" defaultValue={auditSearch} placeholder="Action or target"/></label><button>Search</button></form>}
     {data && <>
       {data.results.length ? <ul className="case-entries">{data.results.map(row => <li key={row.id}>
         {'name' in row && <><strong>{row.name}</strong><p>{row.active ? 'Active' : 'Inactive'}{row.province && ' · ' + row.province}</p>
@@ -96,7 +98,7 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
             </form>
           </details>}
         </>}
-        {'actor' in row && <><strong>{row.action} · {row.target}</strong><p>{row.actor} · {new Date(row.created_at).toLocaleString('en-GB')}</p></>}
+        {'actor' in row && <><strong>{row.action} · {row.target}</strong><p>{row.actor} · {new Date(row.created_at).toLocaleString('en-GB')}</p>{Object.keys(row.changes).length > 0 && <details><summary>Recorded change details</summary><dl>{Object.entries(row.changes).map(([name, value]) => <div key={name}><dt>{name.replaceAll('_', ' ')}</dt><dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>)}</dl></details>}</>}
       </li>)}</ul> : <p>No records to display.</p>}
       {(page > 1 || data.next) && <div className="pagination"><button disabled={!data.previous} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page}</span><button disabled={!data.next} onClick={() => setPage(page + 1)}>Next</button></div>}
     </>}
