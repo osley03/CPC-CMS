@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from apps.accounts.access import has_administrator_permission
 from apps.accounts.models import ADMINISTRATOR_CAPABILITIES, AdministratorProfile, Grant, Role
 from apps.education.api import ContentManager
-from .models import AdministrativeEvent, Category, Department, District, RegionalOffice
+from .models import AdministrativeEvent, Category, Committee, CommitteeAssignment, CommitteeMeeting, CommitteeMember, Department, District, RegionalOffice
 
 User = get_user_model()
 
@@ -239,3 +239,86 @@ class SystemHealth(APIView):
             "delivery": {"smtp_configured": bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)},
             "evidence_storage": settings.STORAGES["evidence"]["BACKEND"].rsplit(".", 1)[-1],
         })
+
+
+class CommitteePermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_administrator_permission(request.user, "complaint_operations")
+
+
+class CommitteeSerializer(serializers.ModelSerializer):
+    member_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Committee
+        fields = ("id", "name", "mandate", "province", "active", "created_at", "member_count")
+        read_only_fields = ("created_at", "member_count")
+
+
+class CommitteeInput(serializers.Serializer):
+    email = serializers.EmailField(max_length=150)
+
+
+class AssignmentInput(serializers.Serializer):
+    reference = serializers.UUIDField()
+    reason = serializers.CharField(max_length=4000, required=False, allow_blank=True)
+
+
+class MeetingInput(serializers.Serializer):
+    scheduled_for = serializers.DateTimeField()
+    agenda = serializers.CharField(max_length=12000)
+    minutes = serializers.CharField(max_length=30000, required=False, allow_blank=True)
+
+
+class Committees(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+    queryset = Committee.objects.all()
+    serializer_class = CommitteeSerializer
+    permission_classes = [CommitteePermission]
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return self.queryset.annotate(member_count=Count("members"))
+
+    def perform_create(self, serializer):
+        committee = serializer.save()
+        AdministrativeEvent.objects.create(actor=self.request.user, action="create_committee", target=f"committee:{committee.pk}", changes={"name": committee.name})
+
+    def perform_update(self, serializer):
+        committee = serializer.save()
+        AdministrativeEvent.objects.create(actor=self.request.user, action="update_committee", target=f"committee:{committee.pk}", changes={"name": committee.name})
+
+    @action(detail=True, methods=["get", "post"])
+    def members(self, request, pk=None):
+        committee = self.get_object()
+        if request.method == "GET":
+            return Response({"results": list(committee.members.select_related("user").values("id", "user__username", "added_at"))})
+        data = CommitteeInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = get_object_or_404(User.objects.filter(username=data.validated_data["email"].lower(), is_active=True, grants__role=Role.ADMIN))
+        CommitteeMember.objects.get_or_create(committee=committee, user=user)
+        AdministrativeEvent.objects.create(actor=request.user, action="add_committee_member", target=f"committee:{committee.pk}", changes={"user": user.username})
+        return Response(status=204)
+
+    @action(detail=True, methods=["get", "post"])
+    def assignments(self, request, pk=None):
+        committee = self.get_object()
+        if request.method == "GET":
+            return Response({"results": list(committee.assignments.select_related("complaint").values("id", "complaint__reference", "complaint__subject", "reason", "created_at"))})
+        data = AssignmentInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        from apps.complaints.models import Complaint
+        complaint = get_object_or_404(Complaint, reference=data.validated_data["reference"])
+        assignment = CommitteeAssignment.objects.create(committee=committee, complaint=complaint, assigned_by=request.user, reason=data.validated_data["reason"])
+        AdministrativeEvent.objects.create(actor=request.user, action="assign_committee", target=f"complaint:{complaint.reference}", changes={"committee": committee.name, "assignment": assignment.pk})
+        return Response({"id": assignment.pk}, status=201)
+
+    @action(detail=True, methods=["get", "post"])
+    def meetings(self, request, pk=None):
+        committee = self.get_object()
+        if request.method == "GET":
+            return Response({"results": list(committee.meetings.values("id", "scheduled_for", "agenda", "minutes", "created_at"))})
+        data = MeetingInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        meeting = CommitteeMeeting.objects.create(committee=committee, created_by=request.user, **data.validated_data)
+        AdministrativeEvent.objects.create(actor=request.user, action="schedule_committee_meeting", target=f"committee:{committee.pk}", changes={"meeting": meeting.pk})
+        return Response({"id": meeting.pk}, status=201)

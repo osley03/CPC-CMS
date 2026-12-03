@@ -19,6 +19,7 @@ export const modules: { path: string; label: string; group: string; roles?: Role
   { path: '/recalls', label: 'Public notices & alerts', group: 'Institutional oversight', roles: ['administrator'], capability: 'compliance' },
   { path: '/editorial', label: 'Content management', group: 'Institutional oversight', roles: ['administrator'], capability: 'content' },
   { path: '/organisations', label: 'Supplier registry', group: 'Institutional oversight', roles: ['administrator'], capability: 'registry' },
+  { path: '/committees', label: 'Committee management', group: 'Institutional oversight', roles: ['administrator'], capability: 'complaint_operations' },
   { path: '/legal-templates', label: 'Document templates', group: 'Administration', roles: ['administrator'], capability: 'legal' },
   { path: '/administration', label: 'System settings', group: 'Administration', roles: ['administrator'], capability: 'configuration' },
   { path: '/resources', label: 'Consumer resources', group: 'Resources' },

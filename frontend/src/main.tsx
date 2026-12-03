@@ -28,6 +28,7 @@ import { AdministratorAccess } from './AdministratorAccess';
 import { CaseLegal, NoticeTemplates } from './Legal';
 import { Mediation } from './Mediation';
 import { WorkQueue } from './WorkQueue';
+import { Committees } from './Committees';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -48,7 +49,7 @@ const moduleIcons: Record<string, typeof LayoutDashboard> = {
   '/messages': MessagesSquare, '/appointments': CalendarDays, '/tasks': ListChecks,
   '/outcomes': ClipboardList,
   '/reports': ChartNoAxesCombined, '/recalls': Bell, '/editorial': BookOpen,
-  '/organisations': FolderOpen, '/legal-templates': FileText, '/administration': Settings,
+  '/organisations': FolderOpen, '/committees': ClipboardList, '/legal-templates': FileText, '/administration': Settings,
   '/resources': BookOpen, '/notifications': Bell, '/profile': UserRound,
 };
 
@@ -376,6 +377,7 @@ function App() {
         <Route path="/reports" element={protect(actor => <Operations username={actor.username}/>)}/>
         <Route path="/editorial" element={protect(actor => <Editorial username={actor.username}/>)}/>
         <Route path="/organisations" element={protect(actor => <OrganisationManager username={actor.username}/>)}/>
+        <Route path="/committees" element={protect(actor => actor.permissions.includes('complaint_operations') ? <Committees username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/supplier" element={<Navigate to="/organisations" replace/>}/>
         <Route path="/stakeholders" element={<Navigate to="/organisations" replace/>}/>
         <Route path="/administration" element={protect(actor => <Administration key={actor.username} user={actor}/>)}/>

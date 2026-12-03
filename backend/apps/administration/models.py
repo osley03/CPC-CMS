@@ -54,3 +54,46 @@ class AdministrativeEvent(models.Model):
 
     class Meta:
         ordering = ("-created_at", "-pk")
+
+
+class Committee(models.Model):
+    name = models.CharField(max_length=180, unique=True)
+    mandate = models.TextField(blank=True)
+    province = models.CharField(max_length=24, choices=Province.choices, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("name", "pk")
+
+
+class CommitteeMember(models.Model):
+    committee = models.ForeignKey(Committee, on_delete=models.CASCADE, related_name="members")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["committee", "user"], name="unique_committee_member")]
+
+
+class CommitteeAssignment(models.Model):
+    committee = models.ForeignKey(Committee, on_delete=models.PROTECT, related_name="assignments")
+    complaint = models.ForeignKey("complaints.Complaint", on_delete=models.PROTECT, related_name="committee_assignments")
+    assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+
+class CommitteeMeeting(models.Model):
+    committee = models.ForeignKey(Committee, on_delete=models.CASCADE, related_name="meetings")
+    scheduled_for = models.DateTimeField()
+    agenda = models.TextField()
+    minutes = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-scheduled_for", "-pk")
