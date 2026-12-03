@@ -27,21 +27,25 @@ class ComplaintWorkflowTests(TestCase):
     def test_scope_and_confidential_workflow_notes(self):
         for viewer in [
             self.actor(Role.CONSUMER, "other", ""), self.actor(Role.INTAKE, province=Province.MIDLANDS),
-            self.actor(Role.ADMIN), self.actor(Role.OFFICER),
+            self.actor(Role.OFFICER),
         ]:
             self.client.force_authenticate(viewer)
             self.assertEqual(self.client.get(self.detail).status_code, 404)
             self.assertEqual(self.client.get("/api/v1/complaints/metrics/").data["total"], 0)
+        # Administrators are the authorised institutional portal in the
+        # consolidated two-role system.
+        self.client.force_authenticate(self.actor(Role.ADMIN))
+        self.assertEqual(self.client.get(self.detail).status_code, 200)
         self.client.force_authenticate(self.consumer)
         self.assertEqual(self.client.get(self.detail).status_code, 200)
         response = self.client.post(self.detail + "advance/", {"target": Status.REJECTED, "note": "Reason"})
         self.assertEqual(response.status_code, 400)
 
     def test_workflow_requires_approval_and_verified_remedy(self):
-        intake = self.actor(Role.INTAKE)
-        supervisor = self.actor(Role.SUPERVISOR)
-        officer = self.actor(Role.OFFICER)
-        compliance = self.actor(Role.COMPLIANCE)
+        intake = self.actor(Role.ADMIN, "intake")
+        supervisor = self.actor(Role.ADMIN, "supervisor")
+        officer = self.actor(Role.ADMIN, "officer")
+        compliance = self.actor(Role.ADMIN, "compliance")
         self.client.force_authenticate(intake)
         self.assertEqual(self.client.post(self.detail + "advance/", {"target": Status.REJECTED}).status_code, 400)
         for actor, target, extra in [

@@ -80,7 +80,9 @@ class ComplaintViewSet(InvestigationActions, AssessmentActions, MediationActions
             queryset = queryset.filter(status=status)
         reference = self.request.query_params.get("reference", "").strip()
         if reference:
-            queryset = queryset.filter(reference__icontains=reference.replace("-", ""))
+            # PostgreSQL renders UUID values with their separators.  Preserve the
+            # submitted reference so full and partial reference searches work.
+            queryset = queryset.filter(reference__icontains=reference)
         queryset = super().filter_queryset(queryset)
         ordering = self.request.query_params.get("ordering", "-created_at")
         permitted_ordering = {
