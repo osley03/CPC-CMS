@@ -6,7 +6,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ("administration", "0001_initial"),
+        ("administration", "0002_default_categories"),
         ("complaints", "0005_complaint_due_at"),
     ]
 
