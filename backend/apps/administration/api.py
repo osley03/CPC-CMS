@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import filters, mixins, permissions, serializers, viewsets
 from rest_framework.decorators import action
@@ -246,6 +246,65 @@ class SystemHealth(APIView):
             "delivery": {"smtp_configured": bool(settings.EMAIL_HOST_USER and settings.EMAIL_HOST_PASSWORD)},
             "evidence_storage": settings.STORAGES["evidence"]["BACKEND"].rsplit(".", 1)[-1],
         })
+
+
+class RegistryPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_administrator_permission(request.user, "registry")
+
+
+class ConsumerRegistrySerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
+    telephone = serializers.SerializerMethodField()
+    province = serializers.SerializerMethodField()
+    district = serializers.SerializerMethodField()
+    complaint_count = serializers.IntegerField(read_only=True)
+    active_complaint_count = serializers.IntegerField(read_only=True)
+    resolved_complaint_count = serializers.IntegerField(read_only=True)
+
+    def profile(self, user):
+        try:
+            return user.consumer_profile
+        except Exception:
+            return None
+
+    def get_full_name(self, user):
+        profile = self.profile(user)
+        return profile.full_name if profile and profile.full_name else user.username
+
+    def get_telephone(self, user):
+        profile = self.profile(user)
+        return profile.telephone if profile else ""
+
+    def get_province(self, user):
+        profile = self.profile(user)
+        return profile.province if profile else ""
+
+    def get_district(self, user):
+        profile = self.profile(user)
+        return profile.district if profile else ""
+
+    class Meta:
+        model = User
+        fields = ("id", "username", "email", "full_name", "telephone", "province", "district", "date_joined",
+                  "complaint_count", "active_complaint_count", "resolved_complaint_count")
+
+
+class ConsumerRegistry(viewsets.ReadOnlyModelViewSet):
+    """Permission-scoped consumer directory, backed by real account and complaint records."""
+    serializer_class = ConsumerRegistrySerializer
+    permission_classes = [RegistryPermission]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ("username", "email", "consumer_profile__full_name", "consumer_profile__telephone")
+
+    def get_queryset(self):
+        from apps.complaints.models import Status
+        active_statuses = [Status.SUBMITTED, Status.ACCEPTED, Status.ASSIGNED, Status.INVESTIGATING, Status.PROPOSED, Status.APPROVED]
+        return User.objects.filter(is_active=True, grants__role=Role.CONSUMER).distinct().select_related("consumer_profile").annotate(
+            complaint_count=Count("complaints", distinct=True),
+            active_complaint_count=Count("complaints", filter=Q(complaints__status__in=active_statuses), distinct=True),
+            resolved_complaint_count=Count("complaints", filter=Q(complaints__status=Status.VERIFIED), distinct=True),
+        ).order_by("username")
 
 
 class CommitteePermission(permissions.BasePermission):

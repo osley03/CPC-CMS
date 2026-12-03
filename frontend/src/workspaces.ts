@@ -12,6 +12,7 @@ export const modules: { path: string; label: string; group: string; roles?: Role
   { path: '/track', label: 'Track complaint', group: 'Main', roles: ['consumer'] },
   { path: '/complaints', label: 'Complaints management', group: 'Complaint operations', roles: ['administrator'] },
   { path: '/assisted-intake', label: 'Register complaint', group: 'Complaint operations', roles: ['administrator'] },
+  { path: '/consumer-registry', label: 'Consumer registry', group: 'Complaint operations', roles: ['administrator'], capability: 'registry' },
   { path: '/tasks', label: 'Tasks & follow-ups', group: 'Complaint operations', roles: ['administrator'] },
   { path: '/messages', label: 'Messages', group: 'Communication' },
   { path: '/appointments', label: 'Appointments', group: 'Communication' },

@@ -31,6 +31,7 @@ import { WorkQueue } from './WorkQueue';
 import { Committees } from './Committees';
 import { Conflicts } from './Conflicts';
 import { Appointments } from './Appointments';
+import { ConsumerRegistry } from './ConsumerRegistry';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -52,6 +53,7 @@ const moduleIcons: Record<string, typeof LayoutDashboard> = {
   '/messages': MessagesSquare, '/appointments': CalendarDays, '/tasks': ListChecks,
   '/outcomes': ClipboardList,
   '/reports': ChartNoAxesCombined, '/recalls': Bell, '/editorial': BookOpen,
+  '/consumer-registry': UserRound,
   '/organisations': FolderOpen, '/committees': ClipboardList, '/legal-templates': FileText, '/administration': Settings,
   '/resources': BookOpen, '/notifications': Bell, '/profile': UserRound,
 };
@@ -457,6 +459,7 @@ function App() {
         <Route path="/recalls" element={protect(actor => <Recalls key={actor.username} user={actor}/>)}/>
         <Route path="/profile" element={protect(actor => <AccountProfile username={actor.username}/>)}/>
         <Route path="/assisted-intake" element={protect(actor => actor.roles.includes("administrator") ? <AssistedIntake/> : <Navigate to="/dashboard" replace/>)}/>
+        <Route path="/consumer-registry" element={protect(actor => actor.permissions.includes('registry') ? <ConsumerRegistry username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/legal-templates" element={protect(actor => actor.roles.includes("administrator") ? <NoticeTemplates username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
         <Route path="/messages" element={protect(actor => <WorkQueue queue="messages" username={actor.username}/>)}/>
