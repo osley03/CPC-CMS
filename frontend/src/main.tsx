@@ -47,6 +47,7 @@ const date = (value: string) => new Intl.DateTimeFormat('en-GB', {
 }).format(new Date(value));
 const moduleIcons: Record<string, typeof LayoutDashboard> = {
   '/dashboard': LayoutDashboard, '/complaints': FolderOpen, '/complaints/new': FilePlus,
+  '/track': Search,
   '/messages': MessagesSquare, '/appointments': CalendarDays, '/tasks': ListChecks,
   '/outcomes': ClipboardList,
   '/reports': ChartNoAxesCombined, '/recalls': Bell, '/editorial': BookOpen,
@@ -183,6 +184,21 @@ function ConsumerDashboard({ user }: { user: User }) {
     <div className="dashboard-split"><section className="panel"><div className="section-head"><div><h2>Recent complaints</h2><p>Your most recently updated complaint records.</p></div><Link to="/complaints">View all</Link></div>{complaints.data?.results.length ? <ul className="case-entries">{complaints.data.results.slice(0, 5).map(item => <li key={item.reference}><span className="status">{statuses[item.status] ?? item.status}</span><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{item.reference} · Updated {date(item.updated_at)}</small></li>)}</ul> : <p>You have not lodged a complaint yet. <Link to="/complaints/new">Lodge your first complaint</Link>.</p>}</section>
       <section className="panel"><div className="section-head"><div><h2>Appointments & notifications</h2><Link to="/appointments">Appointments</Link></div>{appointments.data?.results.length ? <ul className="case-entries">{appointments.data.results.slice(0, 2).map(item => <li key={item.id}><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{item.end_at ? date(item.end_at) : date(item.created_at)}</small></li>)}</ul> : <p>No upcoming appointments.</p>}{notices.data?.results.length ? <><h3>Latest notifications</h3><ul className="case-entries">{notices.data.results.slice(0, 2).map(item => <li key={item.id}><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{date(item.created_at)}</small></li>)}</ul></> : <p className="hint">No recent notifications.</p>}</section></div>
   </section>;
+}
+
+function TrackComplaint({ user }: { user: User }) {
+  const [params, setParams] = useSearchParams();
+  const reference = params.get('reference') ?? '';
+  const result = useQuery({
+    queryKey: ['track-complaint', user.username, reference],
+    queryFn: () => api<ComplaintPage>('complaints/?reference=' + encodeURIComponent(reference) + '&page=1'),
+    enabled: Boolean(reference.trim()),
+  });
+  const stages = ['submitted', 'accepted', 'assigned', 'investigating', 'proposed', 'approved', 'verified', 'closed'];
+  return <section className="narrow"><div className="section-head"><div><p className="eyebrow">Consumer portal</p><h1>Track a complaint</h1><p>Enter a complaint reference from your own account to view its current stage and next action.</p></div></div>
+    <section className="panel"><form className="track-form" onSubmit={event => { event.preventDefault(); const value = String(new FormData(event.currentTarget).get('reference') ?? '').trim(); setParams(value ? {reference: value} : {}); }}><label>Complaint reference <input name="reference" defaultValue={reference} placeholder="For example, CPC-..." required maxLength={80}/></label><button><Search size={17}/>Track complaint</button></form></section>
+    {result.isPending && <p role="status">Finding your complaint…</p>}<Failure error={result.error}/>
+    {result.data && (result.data.results.length ? result.data.results.map(complaint => { const current = Math.max(0, stages.indexOf(complaint.status)); return <section className="panel consumer-progress" key={complaint.reference}><div className="section-head"><div><p className="reference">{complaint.reference}</p><h2>{complaint.subject}</h2><p>{complaint.supplier}</p></div><span className="status">{statuses[complaint.status] ?? complaint.status}</span></div><ol className="progress-stages">{stages.map((stage, index) => <li key={stage} className={index < current ? 'complete' : index === current ? 'current' : ''}><span>{index < current ? '✓' : index + 1}</span><strong>{statuses[stage] ?? stage}</strong></li>)}</ol><p>{complaint.due_at ? `Current target date: ${date(complaint.due_at)}.` : 'A CPC administrator will provide the next target date when the case is assessed.'}</p><Link className="button" to={'/complaints/' + complaint.reference}>Open full complaint timeline</Link></section>; }) : <section className="panel"><h2>No matching complaint</h2><p>Check the reference and try again. For privacy, only complaints belonging to your signed-in account can be tracked here.</p><Link to="/complaints">View all my complaints</Link></section>)}</section>;
 }
 
 function AdministratorDashboard({ user }: { user: User }) {
@@ -447,6 +463,7 @@ function App() {
         <Route path="/outcomes" element={protect(actor => actor.roles.includes('consumer') ? <WorkQueue queue="outcomes" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
+        <Route path="/track" element={protect(actor => actor.roles.includes('consumer') ? <TrackComplaint user={actor}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
         <Route path="/complaints/:reference" element={protect(actor => <ComplaintDetail user={actor}/>)}/>
         <Route path="*" element={<section className="panel"><h1>Page unavailable</h1><Link to="/">Return home</Link></section>}/>
