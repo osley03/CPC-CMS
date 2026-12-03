@@ -4,6 +4,8 @@ from rest_framework.views import APIView
 from django.db.models import Q
 
 from apps.accounts.models import Role
+from apps.accounts.access import has_administrator_permission
+from apps.complaints.models import Status
 from apps.complaints.services import visible_to
 from .models import Entry
 
@@ -21,6 +23,27 @@ class CaseworkInbox(APIView):
         entries = Entry.objects.filter(complaint__in=visible_to(request.user))
         if not request.user.grants.filter(role=Role.ADMIN).exists():
             entries = entries.filter(consumer_visible=True)
+        if queue == "priority":
+            if not has_administrator_permission(request.user, "complaint_operations"):
+                return Response({"results": []})
+            from django.utils import timezone
+            cases = visible_to(request.user)
+            unassigned = cases.filter(officer__isnull=True, status__in=[Status.SUBMITTED, Status.ACCEPTED])
+            overdue = cases.filter(due_at__lt=timezone.localdate()).exclude(status__in=[Status.CLOSED, Status.REJECTED])
+            rows = []
+            seen = set()
+            for kind, source in (("overdue_complaint", overdue), ("unassigned_complaint", unassigned)):
+                for complaint in source.order_by("due_at", "created_at")[:50]:
+                    if complaint.pk in seen:
+                        continue
+                    seen.add(complaint.pk)
+                    rows.append({
+                        "id": -complaint.pk, "reference": str(complaint.reference), "subject": complaint.subject,
+                        "body": f"{complaint.supplier} · {complaint.status.replace('_', ' ')}", "kind": kind,
+                        "created_at": complaint.created_at, "due_at": complaint.due_at, "end_at": None,
+                        "completed_at": None, "cancelled_at": None, "author": "System",
+                    })
+            return Response({"results": rows})
         if queue == "summary":
             # Completed and cancelled records are history, not outstanding work.
             open_entries = entries.filter(cancelled_at__isnull=True).filter(

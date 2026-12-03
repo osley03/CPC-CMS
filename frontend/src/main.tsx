@@ -158,7 +158,7 @@ function Dashboard({ user }: { user: User }) {
   const list = useQuery({ queryKey: ['complaints', user.username, params.toString()], queryFn: () => api<ComplaintPage>('complaints/?' + params) });
   const metrics = useQuery({ queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/') });
   const analytics = useQuery({queryKey: ['complaint-dashboard', user.username, analyticsFilters], queryFn: () => api<DashboardAnalytics>('complaints/dashboard/?' + analyticsFilters)});
-  const priorityQueue = isAdministrator ? 'tasks' : 'messages';
+  const priorityQueue = isAdministrator ? 'priority' : 'messages';
   const queue = useQuery({queryKey: ['dashboard-queue', user.username, priorityQueue], queryFn: () => api<{results: {id: number; reference: string; subject: string; kind: string}[]}>('queues/' + priorityQueue + '/')});
   return <section>
     <div className="section-head">
@@ -168,7 +168,7 @@ function Dashboard({ user }: { user: User }) {
     <Failure error={metrics.error}/>
     {metrics.isPending && <p role="status">Loading summary…</p>}
     {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <Link className="panel metric-link" key={label} to={label === 'submitted' ? '/complaints?status=submitted' : label === 'resolved' ? '/complaints?status=verified' : label === 'closed' ? '/complaints?status=closed' : '/complaints'}><span>{label.replace(/^./, character => character.toUpperCase())}</span><strong>{value}</strong></Link>)}</div>}
-    {queue.data && <section className="panel"><div className="section-head"><div><h2>{isAdministrator ? 'Priority work' : 'Action required'}</h2><p>{isAdministrator ? 'Tasks, requests, reviews and reopening actions requiring attention.' : 'Recent messages and information requests connected to your complaints.'}</p></div><Link to={isAdministrator ? '/tasks' : '/messages'}>View all</Link></div>
+    {queue.data && <section className="panel"><div className="section-head"><div><h2>{isAdministrator ? 'Urgent attention' : 'Action required'}</h2><p>{isAdministrator ? 'Overdue complaints and unassigned incoming cases requiring immediate review.' : 'Recent messages and information requests connected to your complaints.'}</p></div><Link to={isAdministrator ? '/complaints' : '/messages'}>View all</Link></div>
       {queue.data.results.length ? <ul className="case-entries">{queue.data.results.slice(0, 5).map(item => <li key={item.id}><span className="status">{item.kind.replaceAll('_', ' ')}</span><Link to={'/complaints/' + item.reference}>{item.subject}</Link></li>)}</ul> : <p>No outstanding items.</p>}
     </section>}
     <section className="analytics-section"><div className="section-head"><div><h2>Complaint trends</h2><p>Charts use complaint records within the selected reporting period.</p></div></div>
