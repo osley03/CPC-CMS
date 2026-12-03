@@ -147,9 +147,15 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
         data.is_valid(raise_exception=True)
         with transaction.atomic():
             user = get_object_or_404(User.objects.select_for_update(), pk=self.get_object().pk)
-            if user == request.user or user.grants.filter(role=Role.ADMIN).exists():
-                raise ValidationError("Administrator accounts require the protected setup process.")
+            if user == request.user:
+                raise ValidationError("You cannot suspend or reactivate your own account.")
             active = data.validated_data["active"]
+            if not active and user.grants.filter(role=Role.ADMIN).exists():
+                remaining_configuration_administrators = [candidate for candidate in User.objects.filter(
+                    is_active=True, grants__role=Role.ADMIN,
+                ).exclude(pk=user.pk).distinct() if has_administrator_permission(candidate, "configuration")]
+                if not remaining_configuration_administrators:
+                    raise ValidationError("Keep at least one active Administrator with system configuration access.")
             if user.is_active != active:
                 user.is_active = active
                 # All prior auth sessions fail their hash check, even after reactivation.
@@ -157,7 +163,7 @@ class ManagedAccounts(viewsets.ReadOnlyModelViewSet):
                     user.set_unusable_password()
                 user.save(update_fields=["password", "is_active"])
                 AdministrativeEvent.objects.create(actor=request.user, target=f"user:{user.pk}",
-                    action="activate" if active else "suspend", changes={"reason": data.validated_data["reason"]})
+                    action="activate" if active else "suspend", changes={"reason": data.validated_data["reason"], "administrator": user.grants.filter(role=Role.ADMIN).exists()})
         return Response(UserSerializer(user).data)
 
     @action(detail=True, methods=["post"])

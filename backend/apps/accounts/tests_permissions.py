@@ -33,3 +33,16 @@ class AdministratorPermissionProfileTests(TestCase):
     def test_restricted_administrator_cannot_open_reporting_or_configuration(self):
         self.assertEqual(self.client.get("/api/v1/reports/operations/").status_code, 403)
         self.assertEqual(self.client.get("/api/v1/settings/accounts/").status_code, 403)
+
+    def test_configuration_administrator_can_suspend_another_administrator(self):
+        controller = get_user_model().objects.create_user(username="configuration-administrator")
+        Grant.objects.create(user=controller, role=Role.ADMIN)
+        AdministratorProfile.objects.create(user=controller, permissions=["configuration"])
+        self.client.force_authenticate(controller)
+        result = self.client.post(f"/api/v1/settings/accounts/{self.user.pk}/activation/", {
+            "active": False, "reason": "Fictional access review",
+        }, format="json")
+        self.assertEqual(result.status_code, 200, result.data)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_active)
+        self.assertFalse(self.user.has_usable_password())

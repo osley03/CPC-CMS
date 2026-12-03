@@ -84,12 +84,13 @@ function SettingsPanel({user, section}: {user: User; section: Section}) {
             <AccountAccess account={row} save={save} busy={busy}/>
           )}
           {row.username !== user.username && row.roles.some(item => item.role === 'administrator') && <AdministratorPermissions account={row} save={save} busy={busy}/>}
-          {row.username !== user.username && !row.roles.some(item => item.role === 'administrator') && <details><summary>{row.is_active ? 'Suspend account' : 'Reactivate account'}</summary>
+          {row.username !== user.username && <details><summary>{row.is_active ? 'Suspend account' : 'Reactivate account'}</summary>
             <form onSubmit={async event => {
               event.preventDefault();
               const form = event.currentTarget;
               if (await save(path + row.id + '/activation/', {active: !row.is_active, reason: new FormData(form).get('reason')}, 'POST')) form.reset();
             }}>
+              {row.roles.some(item => item.role === 'administrator') && <p className="hint">Suspending an Administrator invalidates their password. If reactivated, they must reset their password before signing in again.</p>}
               <label>Reason <input name="reason" required maxLength={400}/></label>
               <button disabled={busy}>Confirm {row.is_active ? 'suspension' : 'activation'}</button>
             </form>
