@@ -152,6 +152,11 @@ function Dashboard({ user }: { user: User }) {
   const [savedFilter, setSavedFilter] = useState<{search: string; reference: string; status: string; ordering: string} | null>(() => {
     try { return JSON.parse(localStorage.getItem(savedFilterKey) ?? 'null'); } catch { return null; }
   });
+  const columnKey = `icpcms-complaint-columns-${user.username}`;
+  const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>(() => {
+    try { return {...{supplier: true, status: true, assigned: true, target: true, submitted: true}, ...JSON.parse(localStorage.getItem(columnKey) ?? '{}')}; } catch { return {supplier: true, status: true, assigned: true, target: true, submitted: true}; }
+  });
+  const toggleColumn = (column: string) => setVisibleColumns(current => { const next = {...current, [column]: !current[column]}; localStorage.setItem(columnKey, JSON.stringify(next)); return next; });
   const search = searchParams.get('search') ?? '';
   const reference = searchParams.get('reference') ?? '';
   const status = searchParams.get('status') ?? '';
@@ -193,11 +198,12 @@ function Dashboard({ user }: { user: User }) {
         <button><Search size={16}/> Search</button><button type="button" className="secondary-button" onClick={() => { const next = {search, reference, status, ordering}; localStorage.setItem(savedFilterKey, JSON.stringify(next)); setSavedFilter(next); }}>Save filter</button>{isAdministrator && <a className="button secondary-button" href={'/api/v1/complaints/export/?' + new URLSearchParams({search, reference, status, ordering})}>Export CSV</a>}
       </form>
       {savedFilter && <p className="hint">Saved filter available. <button type="button" className="link-button" onClick={() => { setSearchParams(savedFilter); setPage(1); }}>Apply saved filter</button> · <button type="button" className="link-button" onClick={() => { localStorage.removeItem(savedFilterKey); setSavedFilter(null); }}>Remove</button></p>}
+      <details className="column-controls"><summary>Visible columns</summary>{[['supplier', 'Supplier'], ['status', 'Status'], ['assigned', 'Assigned administrator'], ['target', 'Target date'], ['submitted', 'Submitted']].map(([key, label]) => <label key={key}>{label}<input type="checkbox" checked={visibleColumns[key]} onChange={() => toggleColumn(key)}/></label>)}</details>
       <Failure error={list.error}/>
       {list.isPending && <p role="status">Loading complaints…</p>}
       {list.data && (list.data.results.length ? <>
-        <div className="table-scroll"><table><thead><tr><th scope="col">Complaint</th><th scope="col">Supplier</th><th scope="col">Status</th><th scope="col">Submitted</th></tr></thead><tbody>
-          {list.data.results.map(row => <tr key={row.reference}><td><Link to={'/complaints/' + row.reference}>{row.subject}</Link><small>{row.reference}</small></td><td>{row.supplier}</td><td><span className="status">{statuses[row.status]}</span></td><td>{date(row.created_at)}</td></tr>)}
+        <div className="table-scroll"><table><thead><tr><th scope="col">Complaint</th>{visibleColumns.supplier && <th scope="col">Supplier</th>}{visibleColumns.status && <th scope="col">Status</th>}{visibleColumns.assigned && <th scope="col">Assigned administrator</th>}{visibleColumns.target && <th scope="col">Target date</th>}{visibleColumns.submitted && <th scope="col">Submitted</th>}</tr></thead><tbody>
+          {list.data.results.map(row => <tr key={row.reference}><td><Link to={'/complaints/' + row.reference}>{row.subject}</Link><small>{row.reference}</small></td>{visibleColumns.supplier && <td>{row.supplier}</td>}{visibleColumns.status && <td><span className="status">{statuses[row.status]}</span></td>}{visibleColumns.assigned && <td>{row.assigned_administrator ?? 'Unassigned'}</td>}{visibleColumns.target && <td>{row.due_at ? date(row.due_at) : '—'}</td>}{visibleColumns.submitted && <td>{date(row.created_at)}</td>}</tr>)}
         </tbody></table></div>
         <div className="pagination"><button disabled={!list.data.previous} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} · {list.data.count} records</span><button disabled={!list.data.next} onClick={() => setPage(page + 1)}>Next</button></div>
       </> : <p>No complaints match your search.</p>)}

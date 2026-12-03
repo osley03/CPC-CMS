@@ -37,10 +37,11 @@ from .services import allowed_actions, submit, transition, visible_to
 
 
 class ComplaintSerializer(serializers.ModelSerializer):
+    assigned_administrator = serializers.CharField(source="officer.username", read_only=True, allow_null=True)
     class Meta:
         model = Complaint
         fields = ["reference", "subject", "supplier", "description", "requested_remedy", "province",
-                  "status", "source", "due_at", "created_at", "updated_at"]
+                  "status", "source", "due_at", "created_at", "updated_at", "assigned_administrator"]
         read_only_fields = ["reference", "status", "source", "due_at", "created_at", "updated_at"]
 
     description = serializers.CharField(max_length=12000)
