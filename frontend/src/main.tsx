@@ -145,14 +145,48 @@ function Account({ registration = false, administrator = false }: { registration
 }
 
 type DashboardAnalytics = {start: string; end: string; by_status: {status: string; count: number}[]; by_province: {province: string; count: number}[]; daily: {day: string; count: number}[]};
+type DashboardQueueEntry = {id: number; reference: string; subject: string; body: string; kind: string; created_at: string; due_at: string | null; end_at: string | null; completed_at: string | null; cancelled_at: string | null; author: string};
+type DashboardNotice = {id: number; reference: string; subject: string; created_at: string; read_at: string | null};
 
 function DataBars({title, items}: {title: string; items: {label: string; count: number}[]}) {
   const maximum = Math.max(1, ...items.map(item => item.count));
   return <section className="panel chart-panel"><h2>{title}</h2>{items.length ? <ul className="data-bars">{items.map(item => <li key={item.label}><span>{item.label}</span><span className="bar-track"><i style={{width: `${(item.count / maximum) * 100}%`}}/></span><strong>{item.count}</strong></li>)}</ul> : <p>No complaints in this period.</p>}</section>;
 }
 
-function Dashboard({ user }: { user: User }) {
-  const isAdministrator = user.roles.includes('administrator');
+function ConsumerDashboard({ user }: { user: User }) {
+  const today = new Intl.DateTimeFormat('en-ZW', { dateStyle: 'full', timeZone: 'Africa/Harare' }).format(new Date());
+  const name = user.username.split('@')[0].replace(/[._-]+/g, ' ');
+  const complaints = useQuery({queryKey: ['consumer-dashboard-complaints', user.username], queryFn: () => api<ComplaintPage>('complaints/?page=1&ordering=-updated_at')});
+  const metrics = useQuery({queryKey: ['metrics', user.username], queryFn: () => api<Metrics>('complaints/metrics/')});
+  const messages = useQuery({queryKey: ['consumer-dashboard-messages', user.username], queryFn: () => api<{results: DashboardQueueEntry[]}>('queues/messages/')});
+  const appointments = useQuery({queryKey: ['consumer-dashboard-appointments', user.username], queryFn: () => api<{results: DashboardQueueEntry[]}>('queues/appointments/')});
+  const outcomes = useQuery({queryKey: ['consumer-dashboard-outcomes', user.username], queryFn: () => api<{results: DashboardQueueEntry[]}>('queues/outcomes/')});
+  const notices = useQuery({queryKey: ['consumer-dashboard-notices', user.username], queryFn: () => api<{results: DashboardNotice[]}>('notices/?page=1')});
+  const mostRecentActive = complaints.data?.results.find(row => !['closed', 'rejected', 'verified'].includes(row.status));
+  const actionItems = [...(messages.data?.results ?? []), ...(appointments.data?.results ?? []), ...(outcomes.data?.results ?? [])]
+    .filter(entry => !entry.completed_at && !entry.cancelled_at).sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime());
+  const stages = ['submitted', 'accepted', 'assigned', 'investigating', 'proposed', 'approved', 'verified', 'closed'];
+  const activeStage = mostRecentActive ? Math.max(0, stages.indexOf(mostRecentActive.status)) : -1;
+  return <section>
+    <div className="section-head"><div><p className="eyebrow">Consumer portal · {today}</p><h1>Welcome back, {name}</h1><p>Manage your complaints, respond to CPC requests and follow each outcome from submission to closure.</p></div><div className="actions"><Link className="button" to="/complaints/new">Lodge complaint</Link><Link className="button outline" to="/complaints">Track complaints</Link></div></div>
+    <Failure error={metrics.error || complaints.error}/>
+    {(metrics.isPending || complaints.isPending) && <p role="status">Loading your complaint summary…</p>}
+    {metrics.data && <div className="metrics consumer-metrics">
+      <Link className="panel metric-link" to="/complaints"><span>Total complaints</span><strong>{metrics.data.total}</strong></Link>
+      <Link className="panel metric-link" to="/complaints?status=investigating"><span>Active complaints</span><strong>{metrics.data.active}</strong></Link>
+      <Link className="panel metric-link" to="/messages"><span>Awaiting my response</span><strong>{messages.data?.results.filter(item => item.kind === 'information_request').length ?? 0}</strong></Link>
+      <Link className="panel metric-link" to="/complaints?status=verified"><span>Resolved complaints</span><strong>{metrics.data.resolved}</strong></Link>
+    </div>}
+    {mostRecentActive && <section className="panel consumer-progress"><div className="section-head"><div><h2>Latest complaint progress</h2><p><Link to={'/complaints/' + mostRecentActive.reference}>{mostRecentActive.reference} · {mostRecentActive.subject}</Link></p></div><span className="status">{statuses[mostRecentActive.status] ?? mostRecentActive.status}</span></div><ol className="progress-stages">{stages.map((stage, index) => <li key={stage} className={index < activeStage ? 'complete' : index === activeStage ? 'current' : ''}><span>{index < activeStage ? '✓' : index + 1}</span><strong>{statuses[stage] ?? stage}</strong></li>)}</ol>{mostRecentActive.due_at && <p className="hint">Current target date: {date(mostRecentActive.due_at)}</p>}</section>}
+    <div className="dashboard-split"><section className="panel"><div className="section-head"><div><h2>Action required</h2><p>Items that need your response or confirmation.</p></div><Link to="/messages">View all</Link></div>{actionItems.length ? <ul className="case-entries">{actionItems.slice(0, 5).map(item => <li key={`${item.kind}-${item.id}`}><span className="status">{item.kind.replaceAll('_', ' ')}</span><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{item.due_at ? `Due ${date(item.due_at)}` : `Updated ${date(item.created_at)}`}</small></li>)}</ul> : <p>No consumer action is currently required.</p>}</section>
+      <section className="panel"><div className="section-head"><div><h2>Recent messages</h2><p>Latest correspondence linked to your complaints.</p></div><Link to="/messages">Open messages</Link></div>{messages.data?.results.length ? <ul className="case-entries">{messages.data.results.slice(0, 4).map(item => <li key={item.id}><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{item.author} · {date(item.created_at)}</small></li>)}</ul> : <p>No messages yet.</p>}</section></div>
+    <div className="dashboard-split"><section className="panel"><div className="section-head"><div><h2>Recent complaints</h2><p>Your most recently updated complaint records.</p></div><Link to="/complaints">View all</Link></div>{complaints.data?.results.length ? <ul className="case-entries">{complaints.data.results.slice(0, 5).map(item => <li key={item.reference}><span className="status">{statuses[item.status] ?? item.status}</span><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{item.reference} · Updated {date(item.updated_at)}</small></li>)}</ul> : <p>You have not lodged a complaint yet. <Link to="/complaints/new">Lodge your first complaint</Link>.</p>}</section>
+      <section className="panel"><div className="section-head"><div><h2>Appointments & notifications</h2><Link to="/appointments">Appointments</Link></div>{appointments.data?.results.length ? <ul className="case-entries">{appointments.data.results.slice(0, 2).map(item => <li key={item.id}><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{item.end_at ? date(item.end_at) : date(item.created_at)}</small></li>)}</ul> : <p>No upcoming appointments.</p>}{notices.data?.results.length ? <><h3>Latest notifications</h3><ul className="case-entries">{notices.data.results.slice(0, 2).map(item => <li key={item.id}><Link to={'/complaints/' + item.reference}>{item.subject}</Link><small>{date(item.created_at)}</small></li>)}</ul></> : <p className="hint">No recent notifications.</p>}</section></div>
+  </section>;
+}
+
+function AdministratorDashboard({ user }: { user: User }) {
+  const isAdministrator = true;
   const savedFilterKey = `icpcms-complaint-filter-${user.username}`;
   const today = new Intl.DateTimeFormat('en-ZW', { dateStyle: 'full', timeZone: 'Africa/Harare' }).format(new Date());
   const name = user.username.split('@')[0].replace(/[._-]+/g, ' ');
@@ -219,6 +253,10 @@ function Dashboard({ user }: { user: User }) {
       </> : <p>No complaints match your search.</p>)}
     </div>
   </section>;
+}
+
+function Dashboard({ user }: { user: User }) {
+  return user.roles.includes('administrator') ? <AdministratorDashboard user={user}/> : <ConsumerDashboard user={user}/>;
 }
 
 function ComplaintDetail({ user }: { user: User }) {

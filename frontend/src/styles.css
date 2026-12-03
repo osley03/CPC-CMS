@@ -79,6 +79,7 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .back-dashboard:hover { color: var(--green); text-decoration: underline; }
 .metric-link { color: inherit; text-decoration: none; transition: box-shadow .18s ease, transform .18s ease; }
 .metric-link:hover { box-shadow: 0 8px 22px rgba(11, 61, 36, .12); transform: translateY(-2px); }
+.dashboard-split { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 1rem 0; }.consumer-progress { margin: 1rem 0; }.progress-stages { display: flex; gap: .35rem; list-style: none; margin: 1.25rem 0 .25rem; overflow-x: auto; padding: 0 0 .5rem; }.progress-stages li { align-items: center; color: var(--muted); display: grid; flex: 1 0 7rem; gap: .45rem; grid-template-columns: 1.7rem minmax(0, 1fr); position: relative; }.progress-stages li:not(:last-child)::after { background: var(--border); content: ''; height: 2px; left: 2rem; position: absolute; right: -0.2rem; top: .85rem; z-index: 0; }.progress-stages li span { align-items: center; background: #e6eee9; border-radius: 999px; color: var(--navy); display: inline-flex; font-size: .77rem; font-weight: 800; height: 1.7rem; justify-content: center; position: relative; width: 1.7rem; z-index: 1; }.progress-stages li strong { font-size: .8rem; line-height: 1.2; }.progress-stages li.complete,.progress-stages li.current { color: var(--dark); }.progress-stages li.complete span { background: var(--green); color: white; }.progress-stages li.current span { background: #e7c786; }.progress-stages li.complete:not(:last-child)::after { background: var(--green); }
 .workspace-tabs { border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .4rem; margin: 1.25rem 0; padding-bottom: .7rem; }
 .workspace-tabs button { background: transparent; border: 1px solid transparent; color: var(--navy); min-height: 36px; padding: .35rem .65rem; }
 .workspace-tabs button:hover,.workspace-tabs button.active { background: #e7c786; border-color: #d4b36d; color: #142b45; }
@@ -97,4 +98,5 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
   .sidebar-closed .module-sidebar { opacity: 0; pointer-events: none; transform: translateX(-105%); }
   .workspace-toggle span { display: none; }
   .chart-grid { grid-template-columns: 1fr; }
+  .dashboard-split { grid-template-columns: 1fr; }
 }
