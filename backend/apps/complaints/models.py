@@ -111,3 +111,10 @@ class AcknowledgementDownload(models.Model):
     complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ComplaintSummaryDownload(models.Model):
+    """Audit trail for controlled administrator case-summary documents."""
+    complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
