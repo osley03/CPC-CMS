@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import mixins, serializers, viewsets
+from rest_framework import mixins, permissions, serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -12,7 +12,6 @@ from apps.accounts.access import has_administrator_permission
 from apps.accounts.models import Role
 from apps.casework.services import CLOSED, STAFF_ACTIONS, case_roles
 from apps.complaints.services import visible_to
-from apps.education.api import ContentManager
 from apps.mediation.api import SupplierMediationActions
 from .imports import PartnerImports
 from .models import Disclosure, Membership, Organisation, Reply, StakeholderRecord
@@ -22,6 +21,11 @@ def memberships(user, kind):
     if not user.grants.filter(role=kind).exists():
         return Membership.objects.none()
     return Membership.objects.filter(user=user, organisation__kind=kind)
+
+
+class RegistryManager(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_administrator_permission(request.user, "registry")
 
 
 class OrganisationSerializer(serializers.ModelSerializer):
@@ -52,11 +56,11 @@ class Organisations(viewsets.ReadOnlyModelViewSet, mixins.CreateModelMixin):
         return result.distinct()
 
     def perform_create(self, serializer):
-        if not ContentManager().has_permission(self.request, self):
+        if not RegistryManager().has_permission(self.request, self):
             raise PermissionDenied()
         serializer.save(verified_by=self.request.user, verified_at=timezone.now())
 
-    @action(detail=True, methods=["post"], permission_classes=[ContentManager])
+    @action(detail=True, methods=["post"], permission_classes=[RegistryManager])
     def approve(self, request, pk=None):
         organisation = self.get_object()
         data = MembershipInput(data=request.data)
