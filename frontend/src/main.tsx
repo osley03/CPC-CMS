@@ -90,11 +90,15 @@ function Account({ registration = false, administrator = false }: { registration
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Never leave a password in a rendered field while an administrator completes MFA.
+  // The short-lived copy is kept only in component memory for the second request.
+  const [pendingCredentials, setPendingCredentials] = useState<Record<string, FormDataEntryValue> | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     setBusy(true);
     setError(null);
-    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const values = Object.fromEntries(new FormData(form));
     if (registration && values.password !== values.confirm_password) {
       setError(new Error('Passwords do not match.'));
       setBusy(false);
@@ -105,13 +109,18 @@ function Account({ registration = false, administrator = false }: { registration
         const result = await api<{detail: string}>('register/', values);
         setNotice(result.detail);
       } else {
-        const result = await api<{user: User} | {mfa_required: true}>('login/', {...values, portal: administrator ? 'administrator' : 'consumer'});
+        const credentials = needsMfa ? {...pendingCredentials, otp: values.otp} : values;
+        const result = await api<{user: User} | {mfa_required: true}>('login/', {...credentials, portal: administrator ? 'administrator' : 'consumer'});
         if ('mfa_required' in result) {
+          setPendingCredentials(values);
+          form.reset();
           setNeedsMfa(true);
           return;
         }
         const session = result;
-        event.currentTarget.reset();
+        form.reset();
+        setPendingCredentials(null);
+        setNeedsMfa(false);
         client.removeQueries({ predicate: query => query.queryKey[0] !== 'session' });
         client.setQueryData(sessionKey, session);
       }
@@ -121,10 +130,11 @@ function Account({ registration = false, administrator = false }: { registration
     <h1>{registration ? 'Create a consumer account' : administrator ? 'Administrator sign in' : 'Consumer sign in'}</h1>
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={submit}>
-      <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
-      <label>Password <span className="password-input"><input type={showPassword ? 'text' : 'password'} name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 8 : undefined} maxLength={256} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>{registration && <small>Use 8+ characters with uppercase, lowercase, number and symbol.</small>}</label>
-      {registration && <label>Confirm password <input type={showPassword ? 'text' : 'password'} name="confirm_password" autoComplete="new-password" minLength={8} maxLength={256} required/></label>}
-      {needsMfa && <><p className="hint">Enter the current code from your authenticator. This browser will be trusted for 30 days after you sign in.</p><label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label></>}
+      {needsMfa ? <><p className="hint">Credentials accepted. Enter the current code from your authenticator. This browser will be trusted for 30 days after you sign in.</p><label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label></> : <>
+        <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
+        <label>Password <span className="password-input"><input type={showPassword ? 'text' : 'password'} name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 8 : undefined} maxLength={256} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>{registration && <small>Use 8+ characters with uppercase, lowercase, number and symbol.</small>}</label>
+        {registration && <label>Confirm password <input type={showPassword ? 'text' : 'password'} name="confirm_password" autoComplete="new-password" minLength={8} maxLength={256} required/></label>}
+      </>}
       <Failure error={error}/>
       <button disabled={busy || Boolean(notice)}>{registration ? 'Create account' : 'Sign in'}</button>
       {!administrator && <Link to={registration ? '/login' : '/register'}>{registration ? 'Already have an account?' : 'Create a consumer account'}</Link>}
