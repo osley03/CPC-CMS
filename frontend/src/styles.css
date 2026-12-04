@@ -65,7 +65,8 @@ input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}
 .sidebar-profile strong { font-size: .84rem; }
 .sidebar-profile small { color: #cde0d2; font-size: .72rem; font-weight: 500; }
 .profile-initial { align-items: center; background: #e7c786; border-radius: 50%; color: #142b45; display: inline-flex; flex: 0 0 31px; font-size: .85rem; font-weight: 800; height: 31px; justify-content: center; width: 31px; }
-.sidebar-closed .sidebar-identity>span,.sidebar-closed .sidebar-close,.sidebar-closed .nav-label,.sidebar-closed .sidebar-group-toggle,.sidebar-closed .sidebar-footer .sidebar-profile>span:last-child { display: none; }
+.sidebar-closed .sidebar-identity>span,.sidebar-closed .sidebar-close,.sidebar-closed .nav-label,.sidebar-closed .sidebar-group-toggle,.sidebar-closed .sidebar-footer .sidebar-profile>span:last-child,.sidebar-closed .sidebar-action-label { display: none; }
+.sidebar-closed .module-sidebar .sidebar-kicker,.sidebar-closed .module-sidebar p,.sidebar-closed .module-sidebar .sidebar-group-toggle span { display: none !important; }
 .sidebar-closed .sidebar-head { justify-content: center; padding-inline: 0; }
 .sidebar-closed .module-sidebar a,.sidebar-closed .module-sidebar button { justify-content: center; padding-inline: .35rem; }
 .sidebar-closed .sidebar-footer { padding-inline: 0; }

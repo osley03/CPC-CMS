@@ -389,12 +389,10 @@ function App() {
     };
     const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
     activityEvents.forEach(eventName => window.addEventListener(eventName, resetIdleTimer, { passive: true }));
-    window.addEventListener('blur', endSession);
     resetIdleTimer();
     return () => {
       if (idleTimer !== undefined) window.clearTimeout(idleTimer);
       activityEvents.forEach(eventName => window.removeEventListener(eventName, resetIdleTimer));
-      window.removeEventListener('blur', endSession);
     };
   }, [user]);
   const protect = (render: (actor: User) => ReactNode) => {
@@ -427,8 +425,8 @@ function App() {
       </nav>
       <div className="sidebar-footer">
         <Link className="sidebar-profile" to="/profile" onClick={closeSidebarOnPhone}><span className="profile-initial">{user.username.slice(0, 1).toUpperCase()}</span><span><strong>{user.username}</strong><small>{workspaceTitle(user.roles)}</small></span></Link>
-        <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/>My account</Link>
-        <button type="button" onClick={signOut}><LogOut size={17}/>Sign out</button>
+        <Link to="/profile" onClick={closeSidebarOnPhone}><UserRound size={17}/><span className="sidebar-action-label">My account</span></Link>
+        <button type="button" onClick={signOut}><LogOut size={17}/><span className="sidebar-action-label">Sign out</span></button>
       </div>
     </aside>}
     <main id="main">
