@@ -369,7 +369,8 @@ function App() {
     if (window.matchMedia('(max-width: 760px)').matches) setSidebarOpen(false);
   };
   const current = workspacePath(pathname);
-  const showWorkspace = Boolean(user && available.some(item => item.path === current));
+  const accountPath = current === '/profile';
+  const showWorkspace = Boolean(user && (accountPath || available.some(item => item.path === current)));
   useEffect(() => { localStorage.setItem('icpcms-sidebar', sidebarOpen ? 'open' : 'closed'); }, [sidebarOpen]);
   useEffect(() => { localStorage.setItem('icpcms-sidebar-groups', JSON.stringify(collapsedGroups)); }, [collapsedGroups]);
   useEffect(() => {
@@ -398,7 +399,7 @@ function App() {
   }, [user]);
   const protect = (render: (actor: User) => ReactNode) => {
     if (!user) return <Navigate to="/login" replace/>;
-    if (!available.some(item => item.path === current)) {
+    if (!accountPath && !available.some(item => item.path === current)) {
       return <section className="panel"><h1>Module unavailable for this account</h1><Link to={workspaceHome(user.roles)}>Return to your workspace</Link></section>;
     }
     return render(user);
