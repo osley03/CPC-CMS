@@ -118,3 +118,29 @@ class ComplaintSummaryDownload(models.Model):
     complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ApprovalRequest(models.Model):
+    class Kind(models.TextChoices):
+        RESOLUTION = "resolution", "Resolution decision"
+        SENSITIVE = "sensitive", "Sensitive handling"
+        CLOSURE = "closure", "Complaint closure"
+
+    class State(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    complaint = models.ForeignKey(Complaint, on_delete=models.PROTECT, related_name="approval_requests")
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requested_approvals")
+    reason = models.TextField()
+    state = models.CharField(max_length=12, choices=State.choices, default=State.PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="decided_approvals")
+    decision_reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [models.UniqueConstraint(fields=["complaint", "kind"], condition=models.Q(state="pending"), name="one_pending_approval_per_kind")]
