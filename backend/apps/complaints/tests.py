@@ -98,3 +98,10 @@ class ComplaintWorkflowTests(TestCase):
         self.assertEqual(repeated.data["reference"], result.data["reference"])
         self.client.force_authenticate(self.actor(Role.CONSUMER, "draft-other", ""))
         self.assertEqual(self.client.post(submission, {"id": first.data["id"]}).status_code, 404)
+
+
+# Keep focused complaint tests discoverable through the ordinary Django test
+# command as well as their individual module labels.
+from .tests_conflicts import *  # noqa: F401,F403,E402
+from .tests_deadlines import *  # noqa: F401,F403,E402
+from .tests_exports import *  # noqa: F401,F403,E402
