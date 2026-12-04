@@ -31,7 +31,7 @@ import { WorkQueue } from './WorkQueue';
 import { Committees } from './Committees';
 import { Conflicts } from './Conflicts';
 import { Appointments } from './Appointments';
-import { ConsumerRegistry } from './ConsumerRegistry';
+import { ConsumerRecord, ConsumerRegistry } from './ConsumerRegistry';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -460,6 +460,7 @@ function App() {
         <Route path="/profile" element={protect(actor => <AccountProfile username={actor.username}/>)}/>
         <Route path="/assisted-intake" element={protect(actor => actor.roles.includes("administrator") ? <AssistedIntake/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/consumer-registry" element={protect(actor => actor.permissions.includes('registry') ? <ConsumerRegistry username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
+        <Route path="/consumer-registry/:id" element={protect(actor => actor.permissions.includes('registry') ? <ConsumerRecord username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/legal-templates" element={protect(actor => actor.roles.includes("administrator") ? <NoticeTemplates username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
         <Route path="/messages" element={protect(actor => <WorkQueue queue="messages" username={actor.username}/>)}/>

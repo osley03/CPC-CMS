@@ -44,5 +44,7 @@ export function workspaceTitle(grants: string[]) {
 export function workspacePath(path: string) {
   const normalized = path.replace(/\/+$/, '') || '/';
   if (normalized === '/complaints/new') return normalized;
-  return normalized.startsWith('/complaints/') ? '/complaints' : normalized;
+  if (normalized.startsWith('/complaints/')) return '/complaints';
+  if (normalized.startsWith('/consumer-registry/')) return '/consumer-registry';
+  return normalized;
 }

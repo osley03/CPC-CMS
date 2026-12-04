@@ -261,6 +261,7 @@ class ConsumerRegistrySerializer(serializers.ModelSerializer):
     complaint_count = serializers.IntegerField(read_only=True)
     active_complaint_count = serializers.IntegerField(read_only=True)
     resolved_complaint_count = serializers.IntegerField(read_only=True)
+    recent_complaints = serializers.SerializerMethodField()
 
     def profile(self, user):
         try:
@@ -284,10 +285,15 @@ class ConsumerRegistrySerializer(serializers.ModelSerializer):
         profile = self.profile(user)
         return profile.district if profile else ""
 
+    def get_recent_complaints(self, user):
+        return list(user.complaints.order_by("-updated_at").values(
+            "reference", "subject", "supplier", "status", "created_at", "updated_at", "due_at",
+        )[:25])
+
     class Meta:
         model = User
         fields = ("id", "username", "email", "full_name", "telephone", "province", "district", "date_joined",
-                  "complaint_count", "active_complaint_count", "resolved_complaint_count")
+                  "complaint_count", "active_complaint_count", "resolved_complaint_count", "recent_complaints")
 
 
 class ConsumerRegistry(viewsets.ReadOnlyModelViewSet):
