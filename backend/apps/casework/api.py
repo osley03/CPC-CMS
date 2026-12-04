@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
@@ -10,7 +11,7 @@ from apps.accounts.models import Role
 from apps.complaints.services import visible_to
 from .models import Entry, Receipt, Survey
 from .scheduling import schedule_allowed, validate_appointment
-from .services import CLOSED, CONSUMER_OUTCOMES, add_entry, capabilities, case_roles, entries_for
+from .services import CLOSED, CONSUMER_OUTCOMES, add_entry, capabilities, case_roles, entries_for, task_assignees
 
 
 class EntryInput(serializers.Serializer):
@@ -21,6 +22,8 @@ class EntryInput(serializers.Serializer):
     due_at = serializers.DateTimeField(required=False, allow_null=True)
     end_at = serializers.DateTimeField(required=False, allow_null=True)
     reply_to = serializers.IntegerField(min_value=1, required=False)
+    assigned_to = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.filter(is_active=True), required=False, allow_null=True)
+    priority = serializers.ChoiceField(choices=Entry.TaskPriority.choices, required=False, default=Entry.TaskPriority.NORMAL)
 
 
 class EntryDisplay(serializers.ModelSerializer):
@@ -33,6 +36,12 @@ class EntryDisplay(serializers.ModelSerializer):
                 and self.context["complaint_status"] not in CLOSED
                 and schedule_allowed(entry, self.context["roles"], self.context["request"].user))
     reply_to = serializers.IntegerField(source="reply_to_id", allow_null=True)
+    assigned_to = serializers.SerializerMethodField()
+
+    def get_assigned_to(self, entry):
+        if not entry.assigned_to_id:
+            return None
+        return {"id": entry.assigned_to_id, "username": entry.assigned_to.username}
 
     def get_mine(self, entry) -> bool:
         return entry.author_id == self.context["request"].user.pk
@@ -42,7 +51,7 @@ class EntryDisplay(serializers.ModelSerializer):
 
     class Meta:
         model = Entry
-        fields = ("id", "kind", "subject", "body", "destination", "due_at", "end_at", "completed_at", "cancelled_at", "can_schedule", "reply_to",
+        fields = ("id", "kind", "subject", "body", "destination", "due_at", "end_at", "completed_at", "cancelled_at", "can_schedule", "reply_to", "assigned_to", "task_status", "priority", "completion_note",
                   "created_at", "mine", "unread", "answered", "consumer_visible")
 
 
@@ -93,6 +102,8 @@ class CaseworkActions:
             "open_requests": list(entries.filter(kind=Entry.Kind.REQUEST, answered=False).values("id", "subject")[:100]),
             "can_survey": Role.CONSUMER in roles and complaint.status in CONSUMER_OUTCOMES
             and not Survey.objects.filter(complaint=complaint).exists(),
+            "task_assignees": ([{"id": user.pk, "username": user.username} for user in task_assignees(complaint)]
+                               if Entry.Kind.TASK in capabilities(complaint, roles) else []),
         })
         return response
 

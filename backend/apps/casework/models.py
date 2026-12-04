@@ -3,6 +3,17 @@ from django.db import models
 
 
 class Entry(models.Model):
+    class TaskStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        IN_PROGRESS = "in_progress", "In progress"
+        BLOCKED = "blocked", "Blocked"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class TaskPriority(models.TextChoices):
+        NORMAL = "normal", "Normal"
+        HIGH = "high", "High"
+        URGENT = "urgent", "Urgent"
     class Kind(models.TextChoices):
         MESSAGE = "message", "Message"
         REQUEST = "information_request", "Information request"
@@ -28,6 +39,11 @@ class Entry(models.Model):
     end_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                    related_name="assigned_casework")
+    task_status = models.CharField(max_length=16, choices=TaskStatus.choices, default=TaskStatus.PENDING)
+    priority = models.CharField(max_length=10, choices=TaskPriority.choices, default=TaskPriority.NORMAL)
+    completion_note = models.TextField(blank=True)
     reply_to = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True, related_name="replies")
     consumer_visible = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

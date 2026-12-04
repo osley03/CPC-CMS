@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from apps.accounts.models import Role
 from apps.complaints.services import visible_to
 from .models import Entry, ScheduleEvent
-from .services import CLOSED, STAFF_ACTIONS, case_roles
+from .services import CLOSED, STAFF_ACTIONS, case_roles, task_assignees
 
 
 def validate_appointment(complaint, staff_id, start, end, *, omit=None):
@@ -32,7 +32,7 @@ def validate_appointment(complaint, staff_id, start, end, *, omit=None):
 
 
 def schedule_allowed(entry, roles, user):
-    if user.pk == entry.author_id:
+    if user.pk in {entry.author_id, entry.assigned_to_id}:
         return True
     if not roles & STAFF_ACTIONS.keys():
         return False
@@ -44,6 +44,13 @@ class ScheduleInput(serializers.Serializer):
     reason = serializers.CharField(max_length=4000)
     due_at = serializers.DateTimeField(required=False)
     end_at = serializers.DateTimeField(required=False)
+
+
+class TaskUpdateInput(serializers.Serializer):
+    assigned_to = serializers.PrimaryKeyRelatedField(queryset=get_user_model().objects.filter(is_active=True), required=False, allow_null=True)
+    priority = serializers.ChoiceField(choices=Entry.TaskPriority.choices, required=False)
+    task_status = serializers.ChoiceField(choices=Entry.TaskStatus.choices, required=False)
+    completion_note = serializers.CharField(max_length=4000, required=False, allow_blank=True)
 
 
 class SchedulingActions:
@@ -72,9 +79,40 @@ class SchedulingActions:
                 entry.due_at = due
             elif operation == ScheduleEvent.Operation.CANCEL:
                 entry.cancelled_at = timezone.now()
+                if entry.kind == Entry.Kind.TASK:
+                    entry.task_status = Entry.TaskStatus.CANCELLED
             else:
                 entry.completed_at = timezone.now()
-            entry.save(update_fields=["due_at", "end_at", "completed_at", "cancelled_at"])
+                if entry.kind == Entry.Kind.TASK:
+                    entry.task_status = Entry.TaskStatus.COMPLETED
+                    entry.completion_note = values["reason"]
+            entry.save(update_fields=["due_at", "end_at", "completed_at", "cancelled_at", "task_status", "completion_note"])
             ScheduleEvent.objects.create(entry=entry, actor=request.user, operation=operation,
                                          reason=values["reason"], previous_due_at=previous, current_due_at=entry.due_at)
+        return Response(status=204)
+
+    @action(detail=True, methods=["post"], url_path=r"activity/(?P<entry_id>[0-9]{1,18})/task")
+    def task(self, request, reference=None, entry_id=None):
+        data = TaskUpdateInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        if not data.validated_data:
+            raise ValidationError("Submit at least one task update.")
+        with transaction.atomic():
+            complaint = get_object_or_404(visible_to(request.user).select_for_update(), reference=reference)
+            entry = get_object_or_404(complaint.casework.select_for_update(), pk=entry_id, kind=Entry.Kind.TASK)
+            if complaint.status in CLOSED or not schedule_allowed(entry, case_roles(request.user, complaint), request.user):
+                raise PermissionDenied()
+            if entry.completed_at or entry.cancelled_at:
+                raise ValidationError("This task has already been finalised.")
+            values = data.validated_data
+            assignee = values.get("assigned_to")
+            if assignee and not task_assignees(complaint).filter(pk=assignee.pk).exists():
+                raise ValidationError({"assigned_to": "Choose an active staff member assigned to this complaint area."})
+            for field, value in values.items():
+                setattr(entry, field, value)
+            if values.get("task_status") == Entry.TaskStatus.COMPLETED:
+                entry.completed_at = timezone.now()
+            elif values.get("task_status") == Entry.TaskStatus.CANCELLED:
+                entry.cancelled_at = timezone.now()
+            entry.save()
         return Response(status=204)

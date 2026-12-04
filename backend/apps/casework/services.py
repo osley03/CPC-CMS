@@ -1,5 +1,7 @@
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from django.contrib.auth import get_user_model
+
 from apps.accounts.models import Role
 from apps.accounts.access import administrator_permissions
 from apps.complaints.models import ConflictDeclaration, Status
@@ -76,6 +78,20 @@ def entries_for(complaint, roles):
     return entries.none()
 
 
+def task_assignees(complaint):
+    """Active staff who can responsibly receive work on this complaint."""
+    staff_roles = [role for role in STAFF_ACTIONS if role != Role.CONSUMER]
+    user_ids = set(complaint.specialists.values_list("user_id", flat=True))
+    if complaint.officer_id:
+        user_ids.add(complaint.officer_id)
+    user_ids.update(
+        get_user_model().objects.filter(grants__role__in=staff_roles, grants__province=complaint.province)
+        .values_list("pk", flat=True)
+    )
+    user_ids.update(get_user_model().objects.filter(grants__role=Role.ADMIN).values_list("pk", flat=True))
+    return get_user_model().objects.filter(pk__in=user_ids, is_active=True).order_by("username")
+
+
 def add_entry(complaint, user, roles, values):
     kind = values["kind"]
     if kind not in capabilities(complaint, roles):
@@ -84,6 +100,13 @@ def add_entry(complaint, user, roles, values):
         raise ValidationError({"destination": "Enter the receiving office or mediation team."})
     if kind in {Kind.APPOINTMENT, Kind.TASK} and values.get("due_at") is None:
         raise ValidationError({"due_at": "Enter a date and time."})
+    if kind != Kind.TASK:
+        for field in ("assigned_to", "priority"):
+            values.pop(field, None)
+    elif values.get("assigned_to") and not task_assignees(complaint).filter(pk=values["assigned_to"].pk).exists():
+        raise ValidationError({"assigned_to": "Choose an active staff member assigned to this complaint area."})
+    elif not values.get("assigned_to"):
+        values["assigned_to"] = user
     reply_id = values.pop("reply_to", None)
     if kind == Kind.RESPONSE:
         request = entries_for(complaint, roles).filter(pk=reply_id, kind=Kind.REQUEST).first()

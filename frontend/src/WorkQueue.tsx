@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
-type QueueEntry = {id: number; reference: string; subject: string; body: string; kind: string; created_at: string; due_at: string | null; end_at: string | null; completed_at: string | null; cancelled_at: string | null; author: string};
+type QueueEntry = {id: number; reference: string; subject: string; body: string; kind: string; created_at: string; due_at: string | null; end_at: string | null; completed_at: string | null; cancelled_at: string | null; author: string; assigned_to: string | null; task_status: string; priority: string; completion_note: string};
 const labels = {messages: 'Messages', tasks: 'Tasks & follow-ups', appointments: 'Appointments & calendar', outcomes: 'Resolutions & feedback'};
 
 export function WorkQueue({queue, username}: {queue: keyof typeof labels; username: string}) {
@@ -19,6 +19,7 @@ export function WorkQueue({queue, username}: {queue: keyof typeof labels; userna
     {result.data && (remaining.length ? <ol className="case-entries">{remaining.map(entry => <li key={entry.id}>
       <span className="status">{entry.kind.replaceAll('_', ' ')}</span><h2><Link to={'/complaints/' + entry.reference}>{entry.subject}</Link></h2>
       <p>{entry.body}</p><small>{entry.author} · {new Date(entry.created_at).toLocaleString('en-GB')}</small>
+      {entry.kind === 'task' && <p>{entry.priority} priority · {entry.task_status.replaceAll('_', ' ')} · Assigned to {entry.assigned_to ?? 'Unassigned'}</p>}
       {entry.due_at && <p>Due: {new Date(entry.due_at).toLocaleString('en-GB')}</p>}
       {entry.completed_at && <p>Completed</p>}{entry.cancelled_at && <p>Cancelled</p>}
     </li>)}</ol> : <p>No {labels[queue].toLowerCase()} to display.</p>)}

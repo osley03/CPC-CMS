@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts.models import Role
-from apps.casework.models import Remedy
+from apps.casework.models import Entry, Remedy
 from apps.notifications.services import record_workflow
 
 from .models import Complaint, ConflictDeclaration, SpecialistAssignment, Status, WorkflowEvent
@@ -36,7 +36,10 @@ def visible_to(user):
     specialist = SpecialistAssignment.objects.filter(complaint_id=OuterRef("pk"), user=user).filter(
         Exists(scoped_specialist_grant),
     )
-    return Complaint.objects.filter(scope | Q(Exists(specialist)))
+    # A delegated task grants its assignee access to the specific case only; it
+    # does not broaden the user's provincial complaint access.
+    delegated_task = Entry.objects.filter(complaint_id=OuterRef("pk"), kind=Entry.Kind.TASK, assigned_to=user)
+    return Complaint.objects.filter(scope | Q(Exists(specialist)) | Q(Exists(delegated_task)))
 
 
 def allowed_actions(user, complaint):

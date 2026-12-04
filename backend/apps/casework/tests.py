@@ -60,8 +60,11 @@ class CaseworkTests(TestCase):
         self.assertEqual(self.client.get(self.base + "activity/").status_code, 404)
 
     def test_activity_kind_filter_scopes_the_case_workspace_tab(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
         self.client.force_authenticate(self.officer)
-        self.assertEqual(self.add(Entry.Kind.TASK).status_code, 201)
+        self.assertEqual(self.add(Entry.Kind.TASK, due_at=(timezone.now() + timedelta(days=1)).isoformat()).status_code, 201)
         self.assertEqual(self.add(Entry.Kind.MESSAGE).status_code, 201)
         tasks = self.client.get(self.base + "activity/?kind=task")
         self.assertEqual(tasks.status_code, 200, tasks.data)
@@ -152,6 +155,30 @@ class CaseworkTests(TestCase):
         self.assertEqual(self.client.post(url, {"resolution": "Duplicate"}).status_code, 400)
         event.refresh_from_db()
         self.assertEqual(event.resolved_by, supervisor)
+
+    def test_task_assignment_priority_and_progress_are_tracked(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        colleague = self.actor("task-colleague", Role.OFFICER, Province.HARARE)
+        self.client.force_authenticate(self.officer)
+        created = self.add(
+            Entry.Kind.TASK, due_at=(timezone.now() + timedelta(days=1)).isoformat(),
+            assigned_to=colleague.pk, priority=Entry.TaskPriority.URGENT,
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        task = Entry.objects.get(pk=created.data["id"])
+        self.assertEqual(task.assigned_to, colleague)
+        self.assertEqual(task.priority, Entry.TaskPriority.URGENT)
+        self.client.force_authenticate(colleague)
+        updated = self.client.post(
+            self.base + f"activity/{task.pk}/task/",
+            {"task_status": Entry.TaskStatus.BLOCKED, "completion_note": "Awaiting supplier documents."},
+        )
+        self.assertEqual(updated.status_code, 204, getattr(updated, "data", None))
+        task.refresh_from_db()
+        self.assertEqual(task.task_status, Entry.TaskStatus.BLOCKED)
+        self.assertEqual(task.completion_note, "Awaiting supplier documents.")
 
     def test_specialist_investigation_requires_assignment_and_independent_review(self):
         from apps.complaints.models import SpecialistAssignment

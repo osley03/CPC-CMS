@@ -63,7 +63,7 @@ class CaseworkInbox(APIView):
         kinds = self.kind_groups.get(queue)
         if kinds is None:
             return Response({"detail": "Unknown work queue."}, status=404)
-        entries = entries.filter(kind__in=kinds).select_related("complaint", "author").order_by("-created_at")[:100]
+        entries = entries.filter(kind__in=kinds).select_related("complaint", "author", "assigned_to").order_by("-created_at")[:100]
         return Response({"results": [
             {
                 "id": entry.pk,
@@ -77,6 +77,10 @@ class CaseworkInbox(APIView):
                 "completed_at": entry.completed_at,
                 "cancelled_at": entry.cancelled_at,
                 "author": entry.author.username,
+                "assigned_to": entry.assigned_to.username if entry.assigned_to_id else None,
+                "task_status": entry.task_status,
+                "priority": entry.priority,
+                "completion_note": entry.completion_note,
             }
             for entry in entries
         ]})
