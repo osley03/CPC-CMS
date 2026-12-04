@@ -33,6 +33,7 @@ import { Conflicts } from './Conflicts';
 import { Appointments } from './Appointments';
 import { ConsumerRecord, ConsumerRegistry } from './ConsumerRegistry';
 import { ConsumerFeedback } from './ConsumerFeedback';
+import { Approvals } from './Approvals';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -323,7 +324,7 @@ function ComplaintDetail({ user }: { user: User }) {
     </details>}
     {workspaceTab === 'investigation' && <>{record.can_read_assessments && <Assessment reference={record.reference} username={user.username} status={record.status}/>}{record.can_read_investigation && <Investigation reference={record.reference} username={user.username} status={record.status}/>}{record.can_use_advice && <Advisory reference={record.reference} username={user.username} canReview={record.can_review_advice}/>}</>}
     {workspaceTab === 'communications' && <><CaseActivity key={'communications-' + record.reference} reference={record.reference} username={user.username} kinds={['message', 'information_request', 'information_response', 'supplier_response', 'mediation', 'appointment']}/>{record.can_access_mediation && <Mediation endpoint={"complaints/" + record.reference + "/mediation/"} username={user.username}/>}</>}
-    {workspaceTab === 'resolution' && <><Remedies reference={record.reference} username={user.username} status={record.status}/>{record.can_access_legal && <CaseLegal reference={record.reference} username={user.username}/>}</>}
+    {workspaceTab === 'resolution' && <><Remedies reference={record.reference} username={user.username} status={record.status}/>{user.permissions.includes('complaint_operations') && <Approvals reference={record.reference} username={user.username}/>} {record.can_access_legal && <CaseLegal reference={record.reference} username={user.username}/>}</>}
     {workspaceTab === 'tasks' && <>{record.can_control && <CaseControl reference={record.reference} username={user.username} status={record.status}/>}<CaseActivity key={'tasks-' + record.reference} reference={record.reference} username={user.username} kinds={['task', 'review_request', 'reopening_request']}/>{user.permissions.includes('complaint_operations') && <Conflicts reference={record.reference} username={user.username}/>}</>}
     {workspaceTab === 'evidence' && <><Evidence key={"evidence-" + record.reference} reference={record.reference} username={user.username}/>{record.can_read_disclosures && <CaseDisclosures reference={record.reference} user={user} canDisclose={record.can_disclose}/>}</>}
     {workspaceTab === 'activity' && <CaseActivity key={record.reference} reference={record.reference} username={user.username}/>}
