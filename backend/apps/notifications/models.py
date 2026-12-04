@@ -3,7 +3,8 @@ from django.db import models
 
 
 class Notice(models.Model):
-    event = models.ForeignKey("complaints.WorkflowEvent", on_delete=models.PROTECT)
+    event = models.ForeignKey("complaints.WorkflowEvent", on_delete=models.PROTECT, null=True, blank=True)
+    complaint = models.ForeignKey("complaints.Complaint", on_delete=models.PROTECT, null=True, blank=True)
     recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     subject = models.CharField(max_length=180)
     read_at = models.DateTimeField(null=True)

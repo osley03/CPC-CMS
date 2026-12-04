@@ -12,6 +12,7 @@ from apps.accounts.models import Role
 from apps.complaints.services import visible_to
 from .models import Entry, ScheduleEvent
 from .services import CLOSED, STAFF_ACTIONS, case_roles, task_assignees
+from apps.notifications.services import record_notice
 
 
 def validate_appointment(complaint, staff_id, start, end, *, omit=None):
@@ -108,6 +109,7 @@ class SchedulingActions:
             assignee = values.get("assigned_to")
             if assignee and not task_assignees(complaint).filter(pk=assignee.pk).exists():
                 raise ValidationError({"assigned_to": "Choose an active staff member assigned to this complaint area."})
+            previous_assignee_id = entry.assigned_to_id
             for field, value in values.items():
                 setattr(entry, field, value)
             if values.get("task_status") == Entry.TaskStatus.COMPLETED:
@@ -115,4 +117,6 @@ class SchedulingActions:
             elif values.get("task_status") == Entry.TaskStatus.CANCELLED:
                 entry.cancelled_at = timezone.now()
             entry.save()
+            if "assigned_to" in values and entry.assigned_to_id and entry.assigned_to_id != previous_assignee_id:
+                record_notice(complaint, entry.assigned_to, f"Task assigned: {entry.subject}")
         return Response(status=204)

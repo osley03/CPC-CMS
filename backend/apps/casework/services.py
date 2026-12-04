@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from apps.accounts.models import Role
 from apps.accounts.access import administrator_permissions
 from apps.complaints.models import ConflictDeclaration, Status
+from apps.notifications.services import record_notice
 from .models import Entry
 
 Kind = Entry.Kind
@@ -115,4 +116,7 @@ def add_entry(complaint, user, roles, values):
         values["reply_to"] = request
     elif reply_id is not None:
         raise ValidationError({"reply_to": "Replies are limited to information requests."})
-    return Entry.objects.create(complaint=complaint, author=user, consumer_visible=kind in PUBLIC_KINDS, **values)
+    entry = Entry.objects.create(complaint=complaint, author=user, consumer_visible=kind in PUBLIC_KINDS, **values)
+    if kind == Kind.TASK and entry.assigned_to_id != user.pk:
+        record_notice(complaint, entry.assigned_to, f"Task assigned: {entry.subject}")
+    return entry

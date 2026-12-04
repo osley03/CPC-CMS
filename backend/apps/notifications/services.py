@@ -11,6 +11,13 @@ from apps.accounts.models import ConsumerProfile
 from .models import Notice
 
 
+def record_notice(complaint, recipient, subject):
+    """Create an in-app and queued-email notice for non-status operational work."""
+    if recipient and recipient.pk != complaint.consumer_id:
+        Notice.objects.create(complaint=complaint, recipient=recipient, subject=subject,
+                              email_next_attempt=timezone.now())
+
+
 def record_workflow(event):
     complaint = event.complaint
     recipients = {complaint.consumer_id: f"Complaint {event.get_after_display().lower()}"}
@@ -18,6 +25,7 @@ def record_workflow(event):
         recipients[complaint.officer_id] = "Complaint assigned"
     for recipient_id, subject in recipients.items():
         Notice.objects.get_or_create(event=event, recipient_id=recipient_id, defaults={
+            "complaint": complaint,
             "subject": subject, "email_next_attempt": timezone.now(),
         })
 
@@ -39,7 +47,7 @@ def dispatch_due(limit=25):
             opted_out = ConsumerProfile.objects.filter(user=recipient, workflow_email=False).exists()
             if recipient.is_active and not opted_out and verified(recipient):
                 try:
-                    reference = notice.event.complaint.reference
+                    reference = notice.complaint.reference
                     message = EmailMessage(
                         "ICPCMS complaint update",
                         f"Sign in to view a complaint update.\n\n{settings.PUBLIC_APP_URL}/complaints/{reference}",

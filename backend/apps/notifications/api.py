@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.generics import ListAPIView, get_object_or_404
@@ -9,7 +10,7 @@ from .models import Notice
 
 
 class NoticeSerializer(serializers.ModelSerializer):
-    reference = serializers.UUIDField(source="event.complaint.reference")
+    reference = serializers.UUIDField(source="complaint.reference")
 
     class Meta:
         model = Notice
@@ -17,7 +18,7 @@ class NoticeSerializer(serializers.ModelSerializer):
 
 
 def available(request):
-    return Notice.objects.filter(recipient=request.user, event__complaint__in=visible_to(request.user))
+    return Notice.objects.filter(recipient=request.user, complaint__in=visible_to(request.user))
 
 
 class NoticeList(ListAPIView):
@@ -26,7 +27,7 @@ class NoticeList(ListAPIView):
     def get_queryset(self):
         if not self.request.user.is_authenticated:
             return Notice.objects.none()
-        return available(self.request).select_related("event__complaint")
+        return available(self.request).select_related("complaint")
 
 
 class NoticeRead(APIView):

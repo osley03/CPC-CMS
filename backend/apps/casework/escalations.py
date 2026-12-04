@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from apps.accounts.models import Role
 from apps.complaints.models import Status
 from .models import Entry, TaskEscalation
+from apps.notifications.services import record_notice
 
 REVIEWERS = (Role.SUPERVISOR, Role.MANAGER)
 FINAL = (Status.CLOSED, Status.REJECTED)
@@ -31,7 +32,9 @@ def escalate_overdue_tasks():
         with transaction.atomic():
             task = overdue_tasks(cutoff).select_for_update(of=("self",)).filter(pk=task_id).first()
             if task:
-                TaskEscalation.objects.get_or_create(task=task, defaults={"due_at": task.due_at})
+                escalation, created = TaskEscalation.objects.get_or_create(task=task, defaults={"due_at": task.due_at})
+                if created and task.assigned_to_id:
+                    record_notice(task.complaint, task.assigned_to, f"Overdue task: {task.subject}")
 
 
 class EscalationSerializer(serializers.ModelSerializer):
