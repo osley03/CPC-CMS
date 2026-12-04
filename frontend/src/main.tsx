@@ -207,7 +207,7 @@ function TrackComplaint({ user }: { user: User }) {
     {result.data && (result.data.results.length ? result.data.results.map(complaint => { const current = Math.max(0, stages.indexOf(complaint.status)); return <section className="panel consumer-progress" key={complaint.reference}><div className="section-head"><div><p className="reference">{complaint.reference}</p><h2>{complaint.subject}</h2><p>{complaint.supplier}</p></div><span className="status">{statuses[complaint.status] ?? complaint.status}</span></div><ol className="progress-stages">{stages.map((stage, index) => <li key={stage} className={index < current ? 'complete' : index === current ? 'current' : ''}><span>{index < current ? '✓' : index + 1}</span><strong>{statuses[stage] ?? stage}</strong></li>)}</ol><p>{complaint.due_at ? `Current target date: ${date(complaint.due_at)}.` : 'A CPC administrator will provide the next target date when the case is assessed.'}</p><Link className="button" to={'/complaints/' + complaint.reference}>Open full complaint timeline</Link></section>; }) : <section className="panel"><h2>No matching complaint</h2><p>Check the reference and try again. For privacy, only complaints belonging to your signed-in account can be tracked here.</p><Link to="/complaints">View all my complaints</Link></section>)}</section>;
 }
 
-function AdministratorDashboard({ user }: { user: User }) {
+function AdministratorDashboard({ user, management = false }: { user: User; management?: boolean }) {
   const isAdministrator = true;
   const savedFilterKey = `icpcms-complaint-filter-${user.username}`;
   const today = new Intl.DateTimeFormat('en-ZW', { dateStyle: 'full', timeZone: 'Africa/Harare' }).format(new Date());
@@ -235,10 +235,10 @@ function AdministratorDashboard({ user }: { user: User }) {
   const queue = useQuery({queryKey: ['dashboard-queue', user.username, priorityQueue], queryFn: () => api<{results: {id: number; reference: string; subject: string; kind: string}[]}>('queues/' + priorityQueue + '/')});
   return <section>
     <div className="section-head">
-      <div><p className="eyebrow">{isAdministrator ? 'Administrator portal' : 'Consumer portal'} · {today}</p><h1>{isAdministrator ? 'Operational dashboard' : `Welcome back, ${name}`}</h1><p>{isAdministrator ? 'Review incoming complaints, assignments, active cases and institutional actions.' : 'Track your complaints, respond to requests and lodge a new complaint when needed.'}</p></div>
+      <div><p className="eyebrow">Administrator portal · {today}</p><h1>{management ? 'Complaints management' : 'Operational dashboard'}</h1><p>{management ? 'Search, filter, export and open complaint records for operational action.' : 'Review incoming complaints, assignments, active cases and institutional actions.'}</p></div>
       <div className="actions">{isAdministrator ? <><Link className="button" to="/assisted-intake">Register complaint</Link><Link className="button outline" to="/complaints">View complaints</Link></> : <><Link className="button" to="/complaints/new">Lodge complaint</Link><Link className="button outline" to="/complaints">Track complaints</Link></>}</div>
     </div>
-    <Failure error={metrics.error}/>
+    {!management && <><Failure error={metrics.error}/>
     {metrics.isPending && <p role="status">Loading summary…</p>}
     {metrics.data && <div className="metrics">{Object.entries(metrics.data).map(([label, value]) => <Link className="panel metric-link" key={label} to={label === 'submitted' ? '/complaints?status=submitted' : label === 'resolved' ? '/complaints?status=verified' : label === 'closed' ? '/complaints?status=closed' : '/complaints'}><span>{label.replace(/^./, character => character.toUpperCase())}</span><strong>{value}</strong></Link>)}</div>}
     {queue.data && <section className="panel"><div className="section-head"><div><h2>{isAdministrator ? 'Urgent attention' : 'Action required'}</h2><p>{isAdministrator ? 'Overdue complaints and unassigned incoming cases requiring immediate review.' : 'Recent messages and information requests connected to your complaints.'}</p></div><Link to={isAdministrator ? '/complaints' : '/messages'}>View all</Link></div>
@@ -249,7 +249,7 @@ function AdministratorDashboard({ user }: { user: User }) {
         <label>From <input type="date" name="start"/></label><label>Through <input type="date" name="end"/></label><button>Apply date range</button>
       </form>
       {analytics.isPending && <p role="status">Loading complaint trends…</p>}{analytics.error && <Failure error={analytics.error}/>} {analytics.data && <><p className="hint">{analytics.data.start} to {analytics.data.end}</p><div className="chart-grid"><DataBars title="Complaints received over time" items={analytics.data.daily.map(item => ({label: date(item.day), count: item.count}))}/><DataBars title="Complaints by status" items={analytics.data.by_status.map(item => ({label: statuses[item.status] ?? item.status, count: item.count}))}/><DataBars title="Complaints by province" items={analytics.data.by_province.map(item => ({label: provinces[item.province] ?? item.province, count: item.count}))}/></div></>}
-    </section>
+    </section></>}
     <div className="panel">
       <form className="filters" onSubmit={event => {
         event.preventDefault();
@@ -277,8 +277,8 @@ function AdministratorDashboard({ user }: { user: User }) {
   </section>;
 }
 
-function Dashboard({ user }: { user: User }) {
-  return user.roles.includes('administrator') ? <AdministratorDashboard user={user}/> : <ConsumerDashboard user={user}/>;
+function Dashboard({ user, management = false }: { user: User; management?: boolean }) {
+  return user.roles.includes('administrator') ? <AdministratorDashboard user={user} management={management}/> : <ConsumerDashboard user={user}/>;
 }
 
 function ComplaintDetail({ user }: { user: User }) {
@@ -470,7 +470,7 @@ function App() {
         <Route path="/appointments" element={protect(actor => <Appointments user={actor}/>)}/>
         <Route path="/outcomes" element={protect(actor => <WorkQueue queue="outcomes" username={actor.username}/>)}/>
         <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
-        <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
+        <Route path="/complaints" element={protect(actor => <Dashboard user={actor} management/> )}/>
         <Route path="/track" element={protect(actor => actor.roles.includes('consumer') ? <TrackComplaint user={actor}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
         <Route path="/complaints/:reference" element={protect(actor => <ComplaintDetail user={actor}/>)}/>
