@@ -468,7 +468,7 @@ function App() {
         <Route path="/notifications" element={protect(actor => <Notices username={actor.username}/>)}/>
         <Route path="/messages" element={protect(actor => <WorkQueue queue="messages" username={actor.username}/>)}/>
         <Route path="/appointments" element={protect(actor => <Appointments user={actor}/>)}/>
-        <Route path="/outcomes" element={protect(actor => actor.roles.includes('consumer') ? <WorkQueue queue="outcomes" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
+        <Route path="/outcomes" element={protect(actor => <WorkQueue queue="outcomes" username={actor.username}/>)}/>
         <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor}/>)}/>
         <Route path="/track" element={protect(actor => actor.roles.includes('consumer') ? <TrackComplaint user={actor}/> : <Navigate to="/dashboard" replace/>)}/>

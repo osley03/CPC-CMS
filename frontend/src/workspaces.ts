@@ -16,7 +16,7 @@ export const modules: { path: string; label: string; group: string; roles?: Role
   { path: '/tasks', label: 'Tasks & follow-ups', group: 'Complaint operations', roles: ['administrator'] },
   { path: '/messages', label: 'Messages', group: 'Communication' },
   { path: '/appointments', label: 'Appointments', group: 'Communication' },
-  { path: '/outcomes', label: 'Resolutions & feedback', group: 'Communication', roles: ['consumer'] },
+  { path: '/outcomes', label: 'Resolutions & feedback', group: 'Communication' },
   { path: '/reports', label: 'Reports & analytics', group: 'Institutional oversight', roles: ['administrator'], capability: 'reporting' },
   { path: '/consumer-feedback', label: 'Consumer feedback', group: 'Institutional oversight', roles: ['administrator'], capability: 'reporting' },
   { path: '/recalls', label: 'Public notices & alerts', group: 'Institutional oversight', roles: ['administrator'], capability: 'compliance' },
