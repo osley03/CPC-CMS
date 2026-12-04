@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from apps.accounts.access import has_administrator_permission
 from apps.accounts.models import ADMINISTRATOR_CAPABILITIES, AdministratorProfile, Grant, Role
 from apps.education.api import ContentManager
+from apps.casework.models import Survey
 from .models import AdministrativeEvent, Category, Committee, CommitteeAssignment, CommitteeMeeting, CommitteeMember, Department, District, RegionalOffice
 
 User = get_user_model()
@@ -311,6 +312,37 @@ class ConsumerRegistry(viewsets.ReadOnlyModelViewSet):
             active_complaint_count=Count("complaints", filter=Q(complaints__status__in=active_statuses), distinct=True),
             resolved_complaint_count=Count("complaints", filter=Q(complaints__status=Status.VERIFIED), distinct=True),
         ).order_by("username")
+
+
+class FeedbackPermission(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return has_administrator_permission(request.user, "reporting")
+
+
+class ConsumerFeedbackSerializer(serializers.ModelSerializer):
+    reference = serializers.UUIDField(source="complaint.reference", read_only=True)
+    complaint_subject = serializers.CharField(source="complaint.subject", read_only=True)
+    consumer = serializers.CharField(source="consumer.username", read_only=True)
+
+    class Meta:
+        model = Survey
+        fields = ("id", "reference", "complaint_subject", "consumer", "overall", "communication", "resolution", "comments", "created_at")
+
+
+class ConsumerFeedback(viewsets.ReadOnlyModelViewSet):
+    serializer_class = ConsumerFeedbackSerializer
+    permission_classes = [FeedbackPermission]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ("complaint__reference", "complaint__subject", "consumer__username", "comments")
+
+    def get_queryset(self):
+        return Survey.objects.select_related("complaint", "consumer").order_by("-created_at", "-pk")
+
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        from django.db.models import Avg
+        aggregates = self.get_queryset().aggregate(overall=Avg("overall"), communication=Avg("communication"), resolution=Avg("resolution"))
+        return Response({"responses": self.get_queryset().count(), **{name: round(value, 2) if value is not None else None for name, value in aggregates.items()}})
 
 
 class CommitteePermission(permissions.BasePermission):

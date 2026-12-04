@@ -32,6 +32,7 @@ import { Committees } from './Committees';
 import { Conflicts } from './Conflicts';
 import { Appointments } from './Appointments';
 import { ConsumerRecord, ConsumerRegistry } from './ConsumerRegistry';
+import { ConsumerFeedback } from './ConsumerFeedback';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -54,6 +55,7 @@ const moduleIcons: Record<string, typeof LayoutDashboard> = {
   '/outcomes': ClipboardList,
   '/reports': ChartNoAxesCombined, '/recalls': Bell, '/editorial': BookOpen,
   '/consumer-registry': UserRound,
+  '/consumer-feedback': ClipboardList,
   '/organisations': FolderOpen, '/committees': ClipboardList, '/legal-templates': FileText, '/administration': Settings,
   '/resources': BookOpen, '/notifications': Bell, '/profile': UserRound,
 };
@@ -449,6 +451,7 @@ function App() {
         <Route path="/resources/:language/:id" element={<ResourceArticle/>}/>
         <Route path="/escalations" element={protect(actor => <Escalations username={actor.username}/>)}/>
         <Route path="/reports" element={protect(actor => <Operations username={actor.username}/>)}/>
+        <Route path="/consumer-feedback" element={protect(actor => actor.permissions.includes('reporting') ? <ConsumerFeedback username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/editorial" element={protect(actor => <Editorial username={actor.username}/>)}/>
         <Route path="/organisations" element={protect(actor => <OrganisationManager username={actor.username}/>)}/>
         <Route path="/committees" element={protect(actor => actor.permissions.includes('complaint_operations') ? <Committees username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>

@@ -8,7 +8,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.accounts import views
 from apps.accounts.profiles import ProfileView
-from apps.administration.api import AuditEvents, Catalogue, Categories, Committees, ConsumerRegistry, Departments, Districts, ManagedAccounts, Offices, SystemHealth
+from apps.administration.api import AuditEvents, Catalogue, Categories, Committees, ConsumerFeedback, ConsumerRegistry, Departments, Districts, ManagedAccounts, Offices, SystemHealth
 from apps.complaints.api import ComplaintViewSet
 from apps.casework.escalations import Escalations
 from apps.notifications.api import NoticeList, NoticeRead, NoticeReadAll, NoticeSummary
@@ -30,6 +30,7 @@ router.register("settings/offices", Offices, basename="managed-offices")
 router.register("settings/accounts", ManagedAccounts, basename="managed-accounts")
 router.register("settings/audit", AuditEvents, basename="audit-events")
 router.register("consumer-registry", ConsumerRegistry, basename="consumer-registry")
+router.register("consumer-feedback", ConsumerFeedback, basename="consumer-feedback")
 router.register("committees", Committees, basename="committees")
 router.register("articles", PublicArticleViewSet, basename="articles")
 router.register("legal-templates", Templates, basename="legal-templates")
