@@ -20,9 +20,10 @@ def record_notice(complaint, recipient, subject):
 
 def record_workflow(event):
     complaint = event.complaint
-    recipients = {complaint.consumer_id: f"Complaint {event.get_after_display().lower()}"}
+    reference = str(complaint.reference)
+    recipients = {complaint.consumer_id: f"Complaint {reference}: {event.get_after_display().lower()}"}
     if event.after == "assigned" and complaint.officer_id and complaint.officer_id != complaint.consumer_id:
-        recipients[complaint.officer_id] = "Complaint assigned"
+        recipients[complaint.officer_id] = f"Complaint {reference}: assigned"
     for recipient_id, subject in recipients.items():
         Notice.objects.get_or_create(event=event, recipient_id=recipient_id, defaults={
             "complaint": complaint,
@@ -50,7 +51,7 @@ def dispatch_due(limit=25):
                     reference = notice.complaint.reference
                     message = EmailMessage(
                         "ICPCMS complaint update",
-                        f"Sign in to view a complaint update.\n\n{settings.PUBLIC_APP_URL}/complaints/{reference}",
+                        f"Your complaint reference is {reference}. Keep it for tracking.\n\nSign in to view the update:\n{settings.PUBLIC_APP_URL}/complaints/{reference}",
                         settings.DEFAULT_FROM_EMAIL, [recipient.email],
                     )
                     if message.send() != 1:

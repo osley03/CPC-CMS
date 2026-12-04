@@ -33,6 +33,7 @@ export function Notices({ username }: { username: string }) {
     {notices.data && <>
       {notices.data.results.length ? <ul className="case-entries">{notices.data.results.map(notice => <li key={notice.id}>
         <Link to={'/complaints/' + notice.reference}>{notice.subject}</Link>
+        <p><strong>Complaint reference:</strong> {notice.reference}</p>
         <p>{new Date(notice.created_at).toLocaleString('en-GB', {timeZone: 'Africa/Harare'})} Harare time</p>
         {!notice.read_at && <button onClick={() => mark(notice.id)}>Mark as read</button>}
       </li>)}</ul> : <p>No notifications yet.</p>}

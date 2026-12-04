@@ -117,6 +117,10 @@ def add_entry(complaint, user, roles, values):
     elif reply_id is not None:
         raise ValidationError({"reply_to": "Replies are limited to information requests."})
     entry = Entry.objects.create(complaint=complaint, author=user, consumer_visible=kind in PUBLIC_KINDS, **values)
+    if kind == Kind.MESSAGE:
+        recipient = complaint.officer if complaint.consumer_id == user.pk else complaint.consumer
+        if recipient and recipient.pk != user.pk:
+            record_notice(complaint, recipient, f"New message on complaint {complaint.reference}: {entry.subject}")
     if kind == Kind.TASK and entry.assigned_to_id != user.pk:
         record_notice(complaint, entry.assigned_to, f"Task assigned: {entry.subject}")
     return entry
