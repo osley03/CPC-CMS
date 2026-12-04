@@ -7,11 +7,16 @@ const labels = {messages: 'Messages', tasks: 'Tasks & follow-ups', appointments:
 
 export function WorkQueue({queue, username}: {queue: keyof typeof labels; username: string}) {
   const result = useQuery({queryKey: ['queue', queue, username], queryFn: () => api<{results: QueueEntry[]}>('queues/' + queue + '/')});
+  const overdue = queue === 'tasks' ? (result.data?.results ?? []).filter(entry => entry.due_at && new Date(entry.due_at) < new Date() && !entry.completed_at && !entry.cancelled_at) : [];
+  const remaining = queue === 'tasks' ? (result.data?.results ?? []).filter(entry => !overdue.some(item => item.id === entry.id)) : (result.data?.results ?? []);
   return <section className="panel">
     <div className="section-head"><div><p className="eyebrow">Complaint activity</p><h1>{labels[queue]}</h1><p>Records are linked to their complaint and can be acted on from the complaint workspace.</p></div></div>
     {result.isPending && <p role="status">Loading {labels[queue].toLowerCase()}…</p>}
     {result.error && <p className="error" role="alert">{result.error.message}</p>}
-    {result.data && (result.data.results.length ? <ol className="case-entries">{result.data.results.map(entry => <li key={entry.id}>
+    {overdue.length > 0 && <section className="overdue-queue"><h2>Overdue tasks</h2><ol className="case-entries">{overdue.map(entry => <li key={entry.id}>
+      <span className="status">Overdue</span><h3><Link to={'/complaints/' + entry.reference}>{entry.subject}</Link></h3><p>{entry.body}</p><small>Due {new Date(entry.due_at!).toLocaleString('en-GB')}</small>
+    </li>)}</ol></section>}
+    {result.data && (remaining.length ? <ol className="case-entries">{remaining.map(entry => <li key={entry.id}>
       <span className="status">{entry.kind.replaceAll('_', ' ')}</span><h2><Link to={'/complaints/' + entry.reference}>{entry.subject}</Link></h2>
       <p>{entry.body}</p><small>{entry.author} · {new Date(entry.created_at).toLocaleString('en-GB')}</small>
       {entry.due_at && <p>Due: {new Date(entry.due_at).toLocaleString('en-GB')}</p>}
