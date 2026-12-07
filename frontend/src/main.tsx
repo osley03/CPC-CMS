@@ -470,7 +470,7 @@ function App() {
         <Route path="/messages" element={protect(actor => <WorkQueue queue="messages" username={actor.username} administrator={actor.roles.includes('administrator')}/>)}/>
         <Route path="/appointments" element={protect(actor => <Appointments user={actor}/>)}/>
         <Route path="/outcomes" element={protect(actor => <WorkQueue queue="outcomes" username={actor.username}/>)}/>
-        <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
+        <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username} administrator/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/approvals" element={protect(actor => actor.permissions.includes('complaint_operations') ? <ApprovalsInbox username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor} management/> )}/>
         <Route path="/track" element={protect(actor => actor.roles.includes('consumer') ? <TrackComplaint user={actor}/> : <Navigate to="/dashboard" replace/>)}/>
