@@ -4,7 +4,8 @@
     "backend": {
       "root": "backend",
       "framework": "django",
-      "entrypoint": "config.wsgi:application"
+      "entrypoint": "config.wsgi:application",
+      "buildCommand": "python vercel_build.py --vercel"
     },
     "frontend": {
       "root": "frontend",

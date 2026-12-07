@@ -21,12 +21,14 @@ class Command(BaseCommand):
         users = {}
         for role in Role:
             email = f"{role.value}@demo.example"
-            user, created = get_user_model().objects.get_or_create(username=email, defaults={"email": email})
-            if created:
-                user.set_password("Fictional-ICPCMS-2026!")
-                user.save(update_fields=["password"])
+            user, _ = get_user_model().objects.get_or_create(username=email, defaults={"email": email})
+            user.set_password("Fictional-ICPCMS-2026!")
+            user.save(update_fields=["password"])
             province = "" if role in {Role.CONSUMER, Role.ADMIN, Role.SUPER_ADMIN} else Province.HARARE
-            Grant.objects.get_or_create(user=user, role=role, province=province)
+            grant_role = Role.ADMIN if role == Role.SUPER_ADMIN else role
+            if role == Role.SUPER_ADMIN:
+                Grant.objects.filter(user=user, role=Role.SUPER_ADMIN).delete()
+            Grant.objects.get_or_create(user=user, role=grant_role, province=province)
             Verification.objects.update_or_create(user=user, defaults={"email": user.email})
             users[role] = user
         subject = "Fictional example: faulty desk lamp"

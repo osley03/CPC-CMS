@@ -87,3 +87,33 @@ class SessionTests(TestCase):
             self.assertIn("icpcms_trusted_device", result.cookies)
             self.post("logout", {})
             self.assertEqual(self.post("login", self.credentials).status_code, 200)
+
+
+@override_settings(DEBUG=True)
+class DemoAccountSeedTests(TestCase):
+    def test_seed_repairs_documented_administrator_account(self):
+        from django.contrib.auth import get_user_model
+        from django.core.management import call_command
+
+        from .models import Grant
+
+        email = "super_admin@demo.example"
+        user = get_user_model().objects.create_user(
+            username=email, email=email, password="Outdated-demo-password-123!"
+        )
+        Grant.objects.create(user=user, role=Role.SUPER_ADMIN)
+
+        call_command("seed_demo")
+
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("Fictional-ICPCMS-2026!"))
+        self.assertTrue(user.grants.filter(role=Role.ADMIN).exists())
+        self.assertFalse(user.grants.filter(role=Role.SUPER_ADMIN).exists())
+
+        response = Client().post("/api/v1/login/", {
+            "email": email,
+            "password": "Fictional-ICPCMS-2026!",
+            "portal": "administrator",
+        }, content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIn(Role.ADMIN, response.json()["user"]["roles"])

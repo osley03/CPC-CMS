@@ -31,3 +31,5 @@ PostgreSQL deployment, complete restoration, live SMTP delivery, S3 and ClamAV e
 
 Celery Beat checks for overdue tasks every five minutes. Set ICPCMS_ESCALATION_GRACE_HOURS to the approved delay after a task's due time. The development default is 24 hours. Review the setting before production deployment.
 You can invoke the same overdue-task scan on demand with python manage.py scan_overdue_tasks. It records at most one escalation per eligible task.
+
+The Vercel backend build applies Django migrations only for production deployments; preview builds skip database changes. Enable Vercel system environment variables so the build can distinguish production from preview. Keep production database credentials scoped to the production environment.
