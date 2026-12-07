@@ -13,6 +13,19 @@ export function WorkQueue({queue, username, administrator = false}: {queue: keyo
   const [sending, setSending] = useState(false); const [sendError, setSendError] = useState('');
   const complaints = useQuery({enabled: queue === 'messages' || queue === 'tasks', queryKey: ['queue-complaints', username], queryFn: () => api<{results:{reference:string; subject:string}[]}>('complaints/?page_size=100')});
   async function sendMessage(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const form=event.currentTarget; const data=Object.fromEntries(new FormData(form)); const reference=String(data.reference); delete data.reference; if (typeof data.due_at === 'string' && data.due_at) data.due_at = new Date(data.due_at).toISOString(); setSending(true); setSendError(''); try { await api('complaints/'+reference+'/activity/', {kind: queue === 'tasks' ? 'task' : 'message', ...data}); form.reset(); await result.refetch(); } catch (err) {setSendError(err instanceof Error ? err.message : 'Unable to save the item.');} finally {setSending(false);} }
+  async function updateTask(entry: QueueEntry, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    setSending(true); setSendError('');
+    try {
+      await api('complaints/' + entry.reference + '/activity/' + entry.id + '/task/', data);
+      form.reset();
+      await result.refetch();
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'Unable to update the task.');
+    } finally { setSending(false); }
+  }
   return <section className="panel">
     <div className="section-head"><div><p className="eyebrow">Complaint activity</p><h1>{labels[queue]}</h1><p>Records are linked to their complaint and can be acted on from the complaint workspace.</p></div></div>
     {result.isPending && <p role="status">Loading {labels[queue].toLowerCase()}…</p>}
@@ -28,6 +41,12 @@ export function WorkQueue({queue, username, administrator = false}: {queue: keyo
       {entry.kind === 'task' && <p>{entry.priority} priority · {entry.task_status.replaceAll('_', ' ')} · Assigned to {entry.assigned_to ?? 'Unassigned'}</p>}
       {entry.due_at && <p>Due: {new Date(entry.due_at).toLocaleString('en-GB')}</p>}
       {entry.completed_at && <p>Completed</p>}{entry.cancelled_at && <p>Cancelled</p>}
+      {queue === 'tasks' && administrator && !entry.completed_at && !entry.cancelled_at && <details className="workflow"><summary>Update task</summary><form onSubmit={event => void updateTask(entry, event)}>
+        <label>Status <select name="task_status" defaultValue={entry.task_status}><option value="pending">Pending</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
+        <label>Priority <select name="priority" defaultValue={entry.priority}><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+        <label>Completion or blocker note <textarea name="completion_note" maxLength={4000} defaultValue={entry.completion_note}/></label>
+        <button disabled={sending}>Save task update</button>
+      </form></details>}
     </li>)}</ol> : <p>No {labels[queue].toLowerCase()} to display.</p>)}
   </section>;
 }
