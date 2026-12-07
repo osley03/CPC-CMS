@@ -28,7 +28,9 @@ export async function api<T>(path: string, body?: unknown, method: "POST" | "PAT
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = data?.detail ?? (data && Object.values(data).flat().join(' '));
-    throw new Error(detail || 'The request could not be completed.');
+    const requestId = response.headers.get('x-vercel-id');
+    const fallback = `The request failed (HTTP ${response.status})${requestId ? `. Reference: ${requestId}` : ''}.`;
+    throw new Error(detail || fallback);
   }
   return data as T;
 }
