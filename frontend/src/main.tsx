@@ -34,6 +34,7 @@ import { Appointments } from './Appointments';
 import { ConsumerRecord, ConsumerRegistry } from './ConsumerRegistry';
 import { ConsumerFeedback } from './ConsumerFeedback';
 import { Approvals } from './Approvals';
+import { ApprovalsInbox } from './ApprovalsInbox';
 
 const sessionKey = ['session'];
 const statuses: Record<string, string> = {
@@ -470,6 +471,7 @@ function App() {
         <Route path="/appointments" element={protect(actor => <Appointments user={actor}/>)}/>
         <Route path="/outcomes" element={protect(actor => <WorkQueue queue="outcomes" username={actor.username}/>)}/>
         <Route path="/tasks" element={protect(actor => actor.roles.includes('administrator') ? <WorkQueue queue="tasks" username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
+        <Route path="/approvals" element={protect(actor => actor.permissions.includes('complaint_operations') ? <ApprovalsInbox username={actor.username}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints" element={protect(actor => <Dashboard user={actor} management/> )}/>
         <Route path="/track" element={protect(actor => actor.roles.includes('consumer') ? <TrackComplaint user={actor}/> : <Navigate to="/dashboard" replace/>)}/>
         <Route path="/complaints/new" element={protect(actor => actor.roles.includes('consumer') ? <ComplaintWizard username={actor.username}/> : <Navigate to="/complaints" replace/>)}/>
