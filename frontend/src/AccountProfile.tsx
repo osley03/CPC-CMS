@@ -13,7 +13,7 @@ function ProvinceOptions() {
   return <>{Object.entries(provinces).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>;
 }
 type Profile = {
-  email: string; full_name: string; telephone: string; province: string; district: string;
+  email: string; first_name: string; last_name: string; national_id_number: string | null; telephone: string; province: string; district: string;
   language: string; preferred_contact: string; workflow_email: boolean;
 };
 
@@ -59,7 +59,9 @@ export function AccountProfile({username}: {username: string}) {
     {saved && <p role="status">Profile saved.</p>}
     {values && <form onSubmit={save}>
       <label>Verified email <input value={values.email} readOnly type="email"/></label>
-      <label>Name <input name="full_name" maxLength={180} defaultValue={values.full_name}/></label>
+      <label>First name <input value={values.first_name} readOnly/></label>
+      <label>Surname <input value={values.last_name} readOnly/></label>
+      <label>National ID number <input value={values.national_id_number ?? ''} readOnly/></label>
       <label>Zimbabwe telephone <input name="telephone" type="tel" pattern="[+]263[0-9]{8,9}" defaultValue={values.telephone}/></label>
       <label>Province <select name="province" defaultValue={values.province}><option value="">Choose a province</option><ProvinceOptions/></select></label>
       <label>District <input name="district" maxLength={120} defaultValue={values.district}/></label>

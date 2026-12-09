@@ -139,6 +139,11 @@ function Account({ registration = false, administrator = false }: { registration
     {notice && <p role="status">{notice}</p>}
     <form onSubmit={submit}>
       {needsMfa ? <><p className="hint">Credentials accepted. Enter the current code from your authenticator. This browser will be trusted for 30 days after you sign in.</p><label>Authenticator code <input name="otp" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoFocus required/></label></> : <>
+        {registration && <>
+          <label>First name <input name="first_name" autoComplete="given-name" maxLength={150} required/></label>
+          <label>Surname <input name="last_name" autoComplete="family-name" maxLength={150} required/></label>
+          <label>National ID number <input name="national_id_number" autoComplete="off" placeholder="63-123456 X63" pattern="[0-9]{2}-[0-9]{6}\s?[A-Za-z][0-9]{2}" maxLength={13} required/><small>Enter the ID number shown on your national identity document.</small></label>
+        </>}
         <label>Email address <input type="email" name="email" autoComplete="username" maxLength={150} required/></label>
         <label>Password <span className="password-input"><input type={showPassword ? 'text' : 'password'} name="password" autoComplete={registration ? 'new-password' : 'current-password'} minLength={registration ? 8 : undefined} maxLength={256} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span>{registration && <small>Use 8+ characters with uppercase, lowercase, number and symbol.</small>}</label>
         {registration && <label>Confirm password <input type={showPassword ? 'text' : 'password'} name="confirm_password" autoComplete="new-password" minLength={8} maxLength={256} required/></label>}

@@ -1,4 +1,5 @@
 import json
+import re
 from hmac import compare_digest
 
 import pyotp
@@ -18,7 +19,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .actions import confirm_email, find_user, send_account_link, verified
 from .access import administrator_permissions
-from .models import ADMINISTRATOR_CAPABILITIES, AdministratorProfile, Grant, Role, TotpFactor, Verification
+from .models import ADMINISTRATOR_CAPABILITIES, AdministratorProfile, ConsumerProfile, Grant, Role, TotpFactor, Verification
 from .security import cipher, quota_allows, verify_totp
 
 User = get_user_model()
@@ -150,6 +151,20 @@ def register(request):
     try:
         data = payload(request)
         email, password = email_address(data), password_value(data)
+        first_name, last_name, national_id_number = (
+            data.get("first_name"), data.get("last_name"), data.get("national_id_number")
+        )
+        if not all(isinstance(value, str) and value.strip() for value in (first_name, last_name, national_id_number)):
+            return JsonResponse({"detail": "Enter your first name, surname and national ID number."}, status=400)
+        first_name, last_name = first_name.strip(), last_name.strip()
+        if len(first_name) > 150 or len(last_name) > 150:
+            return JsonResponse({"detail": "Names must be 150 characters or fewer."}, status=400)
+        compact_id = re.sub(r"\s+", "", national_id_number)
+        if not re.fullmatch(r"[0-9]{2}-[0-9]{6}[A-Za-z][0-9]{2}", compact_id):
+            return JsonResponse({"detail": "Enter a valid national ID number, for example 63-123456 X63."}, status=400)
+        national_id_number = f"{compact_id[:9]} {compact_id[9:].upper()}"
+        if ConsumerProfile.objects.filter(national_id_number__iexact=national_id_number).exists():
+            return JsonResponse({"detail": "An account already exists for this national ID number."}, status=400)
         if not isinstance(data.get("confirm_password"), str) or data["confirm_password"] != password:
             raise ValueError
         if User.objects.filter(username=email).exists():
@@ -159,7 +174,14 @@ def register(request):
         validate_password_strength(password)
         validate_password(password, User(username=email, email=email))
         with transaction.atomic():
-            user = User.objects.create_user(username=email, email=email, password=password)
+            user = User.objects.create_user(
+                username=email, email=email, password=password, first_name=first_name, last_name=last_name,
+            )
+            ConsumerProfile.objects.create(
+                user=user,
+                full_name=f"{first_name} {last_name}",
+                national_id_number=national_id_number,
+            )
             Grant.objects.create(user=user, role=Role.CONSUMER)
     except ValidationError as error:
         return JsonResponse({"detail": " ".join(error.messages)}, status=400)

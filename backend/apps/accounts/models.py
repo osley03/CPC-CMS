@@ -63,6 +63,7 @@ class AuthQuota(models.Model):
 class ConsumerProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="consumer_profile")
     full_name = models.CharField(max_length=180, blank=True)
+    national_id_number = models.CharField(max_length=13, blank=True, null=True, unique=True)
     telephone = models.CharField(max_length=13, blank=True)
     province = models.CharField(max_length=24, choices=Province.choices, blank=True)
     district = models.CharField(max_length=120, blank=True)

@@ -11,7 +11,11 @@ class SessionTests(TestCase):
     def setUp(self):
         self.browser = Client(enforce_csrf_checks=True)
         self.browser.get("/api/v1/session/")
-        self.credentials = {"email": "fictional@example.com", "password": "Sample-only-Strong-!217", "confirm_password": "Sample-only-Strong-!217"}
+        self.credentials = {
+            "email": "fictional@example.com", "password": "Sample-only-Strong-!217",
+            "confirm_password": "Sample-only-Strong-!217", "first_name": "Ada", "last_name": "Moyo",
+            "national_id_number": "63-123456 X63",
+        }
 
     def post(self, operation, data):
         return self.browser.post(
@@ -37,6 +41,30 @@ class SessionTests(TestCase):
         self.assertTrue(result.cookies["sessionid"]["httponly"])
         self.assertEqual(self.post("logout", {}).status_code, 200)
         self.assertIsNone(self.browser.get("/api/v1/session/").json()["user"])
+
+    def test_registration_requires_valid_identity_details(self):
+        for field in ("first_name", "last_name", "national_id_number"):
+            credentials = {**self.credentials}
+            credentials.pop(field)
+            self.assertEqual(self.post("register", credentials).status_code, 400)
+        invalid_id = {**self.credentials, "national_id_number": "63-123 X63"}
+        self.assertEqual(self.post("register", invalid_id).status_code, 400)
+
+    def test_profile_identity_fields_are_returned_but_not_editable(self):
+        self.verify_registration()
+        self.assertEqual(self.post("login", self.credentials).status_code, 200)
+        profile = self.browser.get("/api/v1/profile/").json()
+        self.assertEqual(profile["first_name"], "Ada")
+        self.assertEqual(profile["last_name"], "Moyo")
+        self.assertEqual(profile["national_id_number"], "63-123456 X63")
+        response = self.browser.post("/api/v1/profile/", {
+            "first_name": "Changed", "last_name": "Name", "full_name": "Changed Name",
+            "national_id_number": "12-987654 Z12",
+        }, content_type="application/json", HTTP_X_CSRFTOKEN=self.browser.cookies["csrftoken"].value)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["first_name"], "Ada")
+        self.assertEqual(response.json()["last_name"], "Moyo")
+        self.assertEqual(response.json()["national_id_number"], "63-123456 X63")
 
     def test_password_recovery_revokes_existing_session(self):
         self.verify_registration()
